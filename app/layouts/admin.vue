@@ -32,7 +32,8 @@ function onMenuKeydown(event: KeyboardEvent) {
 
 function onMenuFocusout(event: FocusEvent) {
   const next = event.relatedTarget
-  if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+  const current = event.currentTarget
+  if (!(current instanceof Node) || !(next instanceof Node) || !current.contains(next)) {
     menuOpen.value = false
   }
 }
