@@ -294,3 +294,44 @@ Nama masjid, alamat, logo, rekening, QRIS, nama DKM disimpan di `mosque_settings
 5. **Constraint B4 memakai subquery di `check`**, yang tidak diizinkan Postgres. Diganti trigger.
 
 Lima dari lima temuan ini akan lolos semua pemeriksaan bila migrasi hanya ditulis dan tidak pernah dijalankan. Ini alasan kuat mempertahankan harness meski nanti Docker tersedia.
+
+---
+
+## D22. Redesign UI: garis bukan kartu, nav melayang hanya untuk publik
+
+**Keputusan**: seluruh halaman publik dan admin diubah tata letaknya tanpa
+mengubah data, API, atau aturan bisnis. Kartu-kartu putih berbingkai
+diganti daftar bergaris; angka saldo jadi elemen terbesar di halaman;
+nav bawah melayang dari `prototypes/floating-nav.html` dipasang di layout
+publik.
+
+**Alasan**: kelemahan utama desain sebelumnya bukan palet (sudah benar),
+tetapi hierarki. Setiap seksi adalah kartu dengan bobot sama, jadi tidak
+ada yang menonjol dan halaman terasa seperti template. DESIGN.md §5 sudah
+memerintahkan angka sebagai tokoh utama; implementasinya mengikuti
+sekarang, bukan saat M0.
+
+**Konsekuensi**:
+
+1. `app/assets/css/main.css` menampung kelas komponen bersama (`km-*`):
+   nilai hanya dari token yang ada, tidak ada token baru.
+2. `FloatingNav.vue` memakai kelas global, bukan scoped style, karena
+   fallback `@supports` dan `prefers-reduced-transparency` perlu satu
+   sumber kebenaran di CSS.
+3. Nav melayang hanya di layout publik. Admin memakai sidebar statis di
+   1024px ke atas (pola sama dengan publik) dan kepala ringkas di
+   bawahnya: bendahara memakai desktop dengan form panjang, dan tombol
+   simpan lengkat di form transaksi lebih penting daripada nav bawah.
+   Halaman login berdiri sendiri di tengah, tanpa shell, karena belum
+   ada sesi untuk dinavigasi.
+4. Ikon dari `AppIcon.vue` satu set monoline SVG; tidak ada pustaka ikon
+   baru dan tidak ada emoji.
+5. Keluaran pengeluaran memakai tanda minus tipografis `−`, bukan hanya
+   warna clay, sesuai DESIGN §6 butir 5.
+6. Locale keys baru: `brand`, `home.balance_label`, `home.per_fund`,
+   `home.see_report`, `fund.opening`, `fund.income`, `fund.expense`,
+   `ledger.period`, `ledger.filter`. Semua ada di id dan en.
+
+**Yang tidak diubah dengan sengaja**: `TrendChart.vue` (sudah sesuai §3.4),
+halaman admin `periods`, `export`, `settings` hanya berganti kelas, dan
+seluruh `server/` serta `supabase/`.

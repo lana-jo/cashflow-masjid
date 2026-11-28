@@ -8,7 +8,39 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.5.0.
+### Diubah: redesign UI (18 berkas app/, tanpa perubahan skema atau API)
+
+| Berkas | Isi |
+| --- | --- |
+| `app/assets/css/main.css` | kelas komponen bersama (`km-*`) dari token yang ada; nav melayang |
+| `app/components/AppIcon.vue` | baru: satu set ikon monoline SVG, `currentColor` |
+| `app/components/FloatingNav.vue` | baru: nav bawah melayang, tampil hanya saat pengguna diam 600ms, sembunyi saat field difokuskan |
+| `app/layouts/default.vue` | sidebar statis di 1024px ke atas, kepala ringkas + nav melayang di bawahnya |
+| `app/pages/index.vue` | saldo total sebagai angka utama, saldo per dana jadi daftar bergaris |
+| `app/pages/transaksi.vue` | daftar berlabel di bawah 768px dengan tanda minus tipografis untuk pengeluaran |
+| `app/pages/donasi.vue` | rekening tampil seperti dicetak: serif besar, garis pemisah |
+| `app/pages/laporan/index.vue` | daftar bulan bergaris dengan status terbit berlabel |
+| `app/pages/laporan/[month].vue` | saldo akhir naik jadi tokoh utama halaman (DESIGN §5) |
+| `app/pages/dana/[code].vue` | saldo besar di atas, seksi dipisah garis |
+| `app/pages/admin/*` | dasbor, transaksi (tombol simpan lengkat), dana, periode, ekspor, login mengikuti kelas yang sama |
+
+Semua perubahan hanya tata letak dan kelas; data, locale keys yang ada,
+dan alur tidak berubah. Tanda pengeluaran memakai `−` tipografis, bukan
+hanya warna (DESIGN §6 butir 5). Admin memakai sidebar statis di 1024px
+ke atas (pola sama dengan publik) dan kepala ringkas di bawahnya; nav
+melayang hanya untuk sisi publik karena tombol simpan lengkat di form
+transaksi lebih penting daripada nav bawah. Halaman login berdiri
+sendiri di tengah, tanpa shell.
+
+Diverifikasi: `vue-tsc --noEmit` bersih, `pnpm lint` bersih, `pnpm vitest
+run` 126/126 hijau, `pnpm build` sukses, tanpa `service_role` di
+`.output/public/`. Pemeriksaan tata letak lewat DOM (model tanpa input
+gambar) pada 320/390/1440px untuk 12 halaman: tanpa overflow horizontal,
+nav 56px radius 16px blur dengan fallback solid, tidak menutupi konten,
+sembunyi saat scroll dan saat field difokuskan, sidebar tampil di 1440px,
+target sentuh ≥44px, font input 16px, login terpusat di ketiga lebar.
+Screenshot dipindai piksel: 0,3-0,4% di luar palet, semua campuran alpha
+`forest` 12% (status aktif nav) dan anti-aliasing.
 
 ---
 
