@@ -28,6 +28,7 @@ async function logout() {
               { to: '/admin/transactions', label: 'Transaksi' },
               { to: '/admin/periods', label: 'Periode' },
               { to: '/admin/funds', label: 'Dana' },
+              { to: '/admin/export', label: 'Ekspor' },
               { to: '/admin/settings', label: 'Pengaturan' }
             ]"
             :key="item.to"

@@ -8,7 +8,49 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.4.0.
+Belum ada perubahan setelah 1.5.0.
+
+---
+
+## [1.5.0] - 2026-11-29
+
+Ekspor CSV dan JSON penuh.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `shared/csv.ts` | pembentuk CSV murni, nama berkas aman |
+| `server/api/admin/export/csv.get.ts` | CSV transaksi, filter dana dan rentang tanggal |
+| `server/api/admin/export/json.get.ts` | 12 tabel domain dalam satu berkas |
+| `app/pages/admin/export.vue` | halaman ekspor |
+| `tests/server/csv.test.ts` | 16 uji pembentuk CSV |
+
+### Keputusan yang dijaga
+
+1. **BOM UTF-8 di awal berkas.** Tanpa itu Excel lokal membaca rupiah dan tanggal sebagai teks rusak.
+2. **Pemisah `;` sebagai bawaan.** Excel dengan locale Indonesia memperlakukan koma sebagai desimal; koma tetap tersedia untuk alat lain.
+3. **Nominal sebagai angka bulat tanpa pemisah ribuan**, supaya bisa dijumlahkan di Excel, bukan dibaca sebagai teks.
+4. **CSV injection diblokir.** Sel yang diawali `=`, `+`, `-`, atau `@` diberi apostrof. Deskripsi transaksi bisa diisi admin, dan tanpa guard Excel akan mengeksekusi `=cmd|...` sebagai formula.
+5. **JSON penuh memuat 12 tabel**, sebagai janji anti-lock-in (SPEC §8.2). `nik_encrypted` dikirim dalam bentuk terenkripsi; tanpa kunci isinya tidak terbaca, dan itu disengaja.
+6. **CSV memuat `donor_name`** karena ini ekspor admin, dan halaman memperingatkan agar berkasnya tidak dibagikan.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 126 lulus (16 uji CSV baru) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,2 detik |
+| `/admin/export` tanpa sesi | 200 dengan shell admin, nav memuat Ekspor |
+| `/api/admin/export/csv` dan `/json` tanpa sesi | 401 |
+
+### Belum diverifikasi
+
+1. **Ekspor belum pernah menghasilkan berkas berisi data nyata** (menunggu Supabase).
+2. **XLSX dan PDF belum ada.** Keduanya diproduksi di klien (AGENTS §3.4 butir 3); belum ditulis.
+3. **Impor belum ada**, termasuk pemetaan kolom dan pratinjau. Itu pekerjaan besar berikutnya.
 
 ---
 
