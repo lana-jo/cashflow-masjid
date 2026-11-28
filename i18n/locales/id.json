@@ -7,5 +7,24 @@
   "home": {
     "title": "Laporan Keuangan",
     "subtitle": "Pemasukan dan pengeluaran masjid, diperbarui berkala"
+  },
+  "report": {
+    "empty": "Belum ada periode terbit",
+    "empty_hint": "Laporan bulanan tampil setelah bendahara menutup dan menerbitkan periode pertama.",
+    "unavailable": "Laporan belum tersedia. Coba muat ulang halaman beberapa saat lagi.",
+    "month_not_found": "Laporan bulan ini belum tersedia. Pilih bulan lain dari daftar laporan.",
+    "not_published": "Periode ini belum ditutup atau belum diterbitkan bendahara.",
+    "total_income": "Total pemasukan",
+    "total_expense": "Total pengeluaran",
+    "per_fund": "Laporan per dana untuk bulan {month}",
+    "opening": "Saldo awal",
+    "income": "Pemasukan",
+    "expense": "Pengeluaran",
+    "closing": "Saldo akhir",
+    "fund": "Dana"
+  },
+  "balances": {
+    "empty": "Belum ada laporan terbit",
+    "empty_hint": "Saldo akan tampil setelah bendahara menutup buku pertama."
   }
 }

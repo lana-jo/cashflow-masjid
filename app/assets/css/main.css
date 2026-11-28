@@ -56,3 +56,51 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Laporan siap cetak: A4, margin 20mm, latar putih, teks hitam.
+   Hanya konten laporan yang dicetak; elemen lain disembunyikan. */
+@page {
+  size: A4;
+  margin: 20mm;
+}
+
+@media print {
+  body {
+    background: #FFFFFF;
+    color: #000000;
+  }
+
+  /* Navigasi, tombol, dan elemen non-laporan tidak ikut tercetak. */
+  nav,
+  button,
+  a[data-print-hide],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Tabel tetap terbaca: garis tipis, bukan kartu. */
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid var(--color-line);
+    padding: 6px 8px;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  /* Font serif untuk judul di kertas, angka tetap tabular. */
+  .tnum,
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}

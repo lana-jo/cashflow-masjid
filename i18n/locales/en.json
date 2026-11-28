@@ -7,5 +7,24 @@
   "home": {
     "title": "Financial Report",
     "subtitle": "Mosque income and spending, updated regularly"
+  },
+  "report": {
+    "empty": "No published periods",
+    "empty_hint": "Monthly reports appear after the treasurer closes and publishes the first period.",
+    "unavailable": "Reports are not available right now. Please try reloading in a moment.",
+    "month_not_found": "This month's report is not available. Choose another month from the list.",
+    "not_published": "This period has not been closed or published by the treasurer.",
+    "total_income": "Total income",
+    "total_expense": "Total spending",
+    "per_fund": "Per-fund report for {month}",
+    "opening": "Opening balance",
+    "income": "Income",
+    "expense": "Expense",
+    "closing": "Closing balance",
+    "fund": "Fund"
+  },
+  "balances": {
+    "empty": "No published reports",
+    "empty_hint": "Balances appear after the treasurer closes the first book."
   }
 }

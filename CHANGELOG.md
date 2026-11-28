@@ -8,7 +8,57 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.0.0.
+Belum ada perubahan setelah 1.1.0.
+
+---
+
+## [1.1.0] - 2026-11-28
+
+Milestone **M4: tutup buku, periode admin, dan laporan publik ID/EN**.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `server/api/admin/periods/close.post.ts` | tutup buku via `close_period()` |
+| `server/api/admin/periods/publish.post.ts` | terbitkan via `publish_period()` |
+| `server/api/admin/periods/index.get.ts` | daftar periode + snapshot |
+| `server/api/public/balances.get.ts` | saldo per dana, anon key |
+| `server/api/public/report.get.ts` | daftar periode + laporan per bulan, anon key |
+| `app/pages/index.vue` | beranda: saldo per dana dari view publik |
+| `app/pages/laporan/index.vue` | daftar periode terbit |
+| `app/pages/laporan/[month].vue` | laporan bulanan + print stylesheet A4 |
+| `app/pages/admin/periods.vue` | tutup buku dan terbitkan |
+| `i18n/locales/id.json`, `en.json` | kunci laporan dua bahasa |
+| `app/assets/css/main.css` | `@page A4`, sembunyikan navigasi saat cetak |
+
+### Perilaku
+
+- Tutup buku memanggil `close_period()` di database: snapshot dibuat di sana, bukan di aplikasi, sehingga angka laporan dan angka kas tidak mungkin berbeda. B8 menolak bila masih ada draft.
+- Publikasi menandai periode terlihat publik dan mengunci transaksinya permanen (B3).
+- Halaman publik membaca view publik lewat **anon key**, tunduk pada RLS yang sama dengan pengunjung mana pun; bukan service role.
+- Angka diambil dari snapshot `period_fund_snapshots`, bukan hitung ulang, sehingga laporan yang terbit tidak bergeser.
+- Tabel laporan memakai `<caption>`, `<th scope>`, `tabular-nums`; cetak memakai A4 margin 20mm, navigasi disembunyikan.
+- `/en` dan `/en/laporan` memakai file yang sama lewat `prefix_except_default`; tidak ada halaman duplikat.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 82 lulus |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,6 detik |
+| `nuxt preview`: `/`, `/laporan`, `/laporan/2029-01`, `/en`, `/en/laporan` | 200 semua, teks sesuai bahasa |
+| `/api/public/balances` tanpa env | 503 dengan nama variabel yang kosong |
+| `/api/admin/periods` tanpa sesi | 401; close tanpa origin 403 |
+
+### Belum diverifikasi
+
+1. **Tutup buku dan publikasi belum pernah jalan di Supabase.** RPC `close_period` menunggu proyek dev; yang terbukti hanya pemanggilan guard dan 404/422-nya.
+2. **Laporan belum pernah menampilkan angka nyata.** Semua contoh di preview adalah keadaan kosong.
+3. **Hasil cetak belum dilihat.** Print stylesheet ditulis sesuai spesifikasi, belum dibukukan.
+4. **Grafik 12 bulan dan halaman `/transaksi`, `/dana/[code]`, `/galeri`, `/donasi` belum ada.** Itu sisa M4 dan P1.
 
 ---
 
