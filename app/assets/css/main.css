@@ -40,6 +40,8 @@
 :root {
   --nav-surface: rgba(255, 255, 255, 0.92);
   --nav-surface-solid: #FFFFFF;
+  --nav-height: 56px;
+  --sidebar-width: 232px;
 }
 
 @layer base {
@@ -54,6 +56,237 @@
   table,
   output {
     font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: rgba(30, 75, 60, 0.14);
+  }
+}
+
+/* Kelas komponen bersama. Semua nilai dari token di atas; tidak ada
+   warna, jarak, atau radius di luar skala. */
+
+/* Label seksi: huruf kecil, spasi lebar, di atas garis pemisah. */
+.km-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+/* Nominal besar: serif, tokoh utama halaman. Angka keluar memakai
+   tanda minus tipografis sebelum teks, sesuai DESIGN.md 3.2 butir 6. */
+.km-amount-lg {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pemisah seksi: garis, bukan kotak bertumpuk. */
+.km-rule {
+  border-top: 1px solid var(--color-line);
+}
+
+/* Papan pengumuman: aksen 2px di kiri, bukan kartu berbingkai. */
+.km-notice {
+  border-left: 2px solid var(--color-forest);
+  background: var(--color-surface);
+  padding: 16px;
+}
+.km-notice-error {
+  border-left-color: var(--color-clay);
+}
+.km-notice-muted {
+  border-left-color: var(--color-line-strong);
+}
+
+/* Tautan aksi: garis bawah, bukan tombol kedua yang bersaing. */
+.km-link {
+  color: var(--color-forest);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.km-link:hover {
+  color: var(--color-forest-strong);
+}
+
+/* Tombol utama dan sekunder: state lengkap, tinggi sentuh 44px. */
+.km-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.km-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.km-btn:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+.km-btn-primary {
+  background: var(--color-forest);
+  color: #FFFFFF;
+}
+.km-btn-primary:hover:not(:disabled) {
+  background: var(--color-forest-strong);
+}
+.km-btn-secondary {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-forest);
+}
+.km-btn-secondary:hover:not(:disabled) {
+  background: var(--color-paper);
+}
+
+/* Field: label di atas input, fokus terlihat. */
+.km-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.km-label {
+  font-size: 14px;
+  color: var(--color-ink-muted);
+}
+.km-input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--color-ink);
+  scroll-margin-bottom: 24px;
+}
+.km-input:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+/* Status terbit dan draft: teks, bukan hanya warna. */
+.km-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.km-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.km-status-published {
+  color: var(--color-brass);
+}
+.km-status-open {
+  color: var(--color-sage);
+}
+
+/* Nav bawah melayang. Posisi, latar, dan radius hanya di sini;
+   perilaku tampil saat diam ada di komponennya. */
+.km-floating-nav {
+  position: fixed;
+  z-index: 40;
+  left: var(--spacing-4);
+  right: var(--spacing-4);
+  bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px));
+  max-width: 688px;
+  margin: 0 auto;
+  height: var(--nav-height);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: stretch;
+  background: var(--nav-surface);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(26, 24, 21, 0.06), 0 8px 24px rgba(26, 24, 21, 0.10);
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .km-floating-nav {
+    background: var(--nav-surface-solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .km-floating-nav {
+    background: var(--nav-surface-solid);
+  }
+}
+.km-floating-nav[data-hidden="true"] {
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+.km-floating-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-1);
+  min-height: 44px;
+  margin: var(--spacing-1);
+  padding: var(--spacing-1);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.km-floating-nav-item:hover {
+  color: var(--color-forest);
+}
+.km-floating-nav-item[aria-current="page"] {
+  background: rgba(30, 75, 60, 0.12);
+  color: var(--color-forest);
+  font-weight: 600;
+}
+.km-floating-nav-item:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+/* Ikon di nav dan samping: stroke monoline dari currentColor. */
+.km-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+@media (min-width: 1024px) {
+  .km-floating-nav {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .km-floating-nav {
+    transition: none;
   }
 }
 
