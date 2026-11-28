@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Halaman per dana: akad, saldo, grafik 12 bulan, dan riwayat.
+// Halaman per dana: saldo besar, grafik 12 bulan, dan riwayat bulanan.
+// Angka dari view publik; bila database belum diisi, tampil keadaan kosong.
 import { formatIDR } from '~~/shared/money'
 
 interface FundResponse {
@@ -22,6 +23,7 @@ interface FundResponse {
 }
 
 const route = useRoute()
+const localePath = useLocalePath()
 const { t, locale } = useI18n()
 
 const code = computed(() => String(route.params.code ?? ''))
@@ -63,11 +65,11 @@ function monthLabel(ym: string): string {
 </script>
 
 <template>
-  <section class="flex flex-col gap-6">
+  <section class="flex flex-col gap-8">
     <p class="text-sm text-ink-muted">
       <NuxtLink
-        to="/"
-        class="text-forest hover:underline"
+        :to="localePath('/')"
+        class="km-link"
       >
         {{ t('nav.home') }}
       </NuxtLink>
@@ -76,7 +78,7 @@ function monthLabel(ym: string): string {
 
     <p
       v-if="notFound"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <span class="font-medium">{{ t('fund.not_found') }}</span>
       <span class="mt-1 block text-sm text-ink-muted">{{ t('fund.not_found_hint') }}</span>
@@ -84,7 +86,7 @@ function monthLabel(ym: string): string {
 
     <div
       v-else-if="notConfigured"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         {{ t('balances.empty') }}
@@ -96,7 +98,7 @@ function monthLabel(ym: string): string {
 
     <p
       v-else-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       {{ t('fund.unavailable') }}
@@ -104,7 +106,7 @@ function monthLabel(ym: string): string {
 
     <template v-else-if="data">
       <header class="flex flex-col gap-1">
-        <h1 class="font-serif text-3xl">
+        <h1 class="font-serif text-3xl leading-tight sm:text-4xl">
           {{ locale === 'id' ? data.fund.name : data.fund.name_en ?? data.fund.name }}
         </h1>
         <p
@@ -115,33 +117,36 @@ function monthLabel(ym: string): string {
         </p>
       </header>
 
-      <div class="rounded-md border border-line bg-surface p-4">
-        <p class="text-sm text-ink-muted">
+      <!-- Saldo: tokoh utama halaman ini. -->
+      <div>
+        <p class="km-eyebrow">
           {{ t('fund.balance') }}
         </p>
-        <p class="tnum mt-1 font-serif text-3xl">
+        <p class="tnum km-amount-lg mt-1 sm:text-4xl">
           {{ amount(data.fund.balance) }}
         </p>
       </div>
 
       <div
         v-if="data.history.length >= 2"
-        class="rounded-md border border-line bg-surface p-4"
+        class="km-rule pt-5"
       >
-        <h2 class="mb-2 text-base font-medium">
+        <h2 class="km-eyebrow">
           {{ t('fund.trend') }}
         </h2>
-        <TrendChart
-          :history="data.history"
-          :locale="locale === 'en' ? 'en' : 'id'"
-        />
+        <div class="mt-3">
+          <TrendChart
+            :history="data.history"
+            :locale="locale === 'en' ? 'en' : 'id'"
+          />
+        </div>
       </div>
 
-      <div>
-        <h2 class="mb-3 text-base font-medium">
+      <div class="km-rule pt-5">
+        <h2 class="km-eyebrow">
           {{ t('fund.history') }}
         </h2>
-        <table class="w-full border-collapse text-left text-sm">
+        <table class="mt-2 w-full border-collapse text-left text-sm">
           <caption class="sr-only">
             {{ t('fund.history') }}
           </caption>
@@ -159,10 +164,10 @@ function monthLabel(ym: string): string {
               :key="row.year_month"
               class="border-b border-line"
             >
-              <th scope="row" class="py-2 pr-4 font-normal">{{ monthLabel(row.year_month) }}</th>
-              <td class="tnum py-2 pr-4 text-right text-forest">{{ amount(row.total_income) }}</td>
-              <td class="tnum py-2 pr-4 text-right text-clay">{{ amount(row.total_expense) }}</td>
-              <td class="tnum py-2 text-right font-medium">{{ amount(row.closing_balance) }}</td>
+              <th scope="row" class="py-2.5 pr-4 font-normal">{{ monthLabel(row.year_month) }}</th>
+              <td class="tnum py-2.5 pr-4 text-right text-forest">{{ amount(row.total_income) }}</td>
+              <td class="tnum py-2.5 pr-4 text-right text-clay">− {{ amount(row.total_expense) }}</td>
+              <td class="tnum py-2.5 text-right font-medium">{{ amount(row.closing_balance) }}</td>
             </tr>
           </tbody>
         </table>

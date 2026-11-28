@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Ledger transaksi terbit. Filter dana dan bulan; tidak ada nama donatur
-// di data ini karena view publik tidak memuatnya.
+// di data ini karena view publik tidak memuatnya. Di bawah 640px daftar
+// berlabel; di atasnya tabel bergaris, bukan kartu.
 import { formatIDR } from '~~/shared/money'
 
 interface LedgerRow {
@@ -73,41 +74,68 @@ const typeLabel = computed<Record<string, string>>(() => ({
 function isOutflow(type: string): boolean {
   return type === 'expense' || type === 'transfer_out'
 }
+
+// Nominal pemasukan tampil apa adanya; pengeluaran memakai tanda minus
+// tipografis, bukan hanya warna (DESIGN.md §6 butir 5).
+function signedAmount(row: LedgerRow): string {
+  const value = amount(row.amount)
+  return isOutflow(row.type) ? `− ${value}` : value
+}
+
+function dayLabel(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`)
+  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(date)
+}
 </script>
 
 <template>
-  <section class="flex flex-col gap-5">
-    <header>
-      <h1 class="font-serif text-3xl">
+  <section class="flex flex-col gap-8">
+    <header class="flex flex-col gap-1">
+      <h1 class="font-serif text-3xl leading-tight sm:text-4xl">
         {{ t('nav.transactions') }}
       </h1>
-      <p class="mt-1 text-base text-ink-muted">
+      <p class="max-w-prose text-base text-ink-muted">
         {{ t('ledger.subtitle') }}
       </p>
     </header>
 
-    <label class="flex flex-col gap-1 sm:max-w-xs">
-      <span class="text-sm text-ink-muted">{{ t('ledger.filter_fund') }}</span>
-      <select
-        v-model="selectedFund"
-        class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-      >
-        <option value="">
-          {{ t('ledger.all_funds') }}
-        </option>
-        <option
-          v-for="fund in balances?.funds ?? []"
-          :key="fund.code"
-          :value="fund.code"
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <label class="km-field w-full sm:max-w-xs">
+        <span class="km-label">{{ t('ledger.filter_fund') }}</span>
+        <select
+          v-model="selectedFund"
+          class="km-input"
         >
-          {{ locale === 'en' ? fund.name_en ?? fund.name : fund.name }}
-        </option>
-      </select>
-    </label>
+          <option value="">
+            {{ t('ledger.all_funds') }}
+          </option>
+          <option
+            v-for="fund in balances?.funds ?? []"
+            :key="fund.code"
+            :value="fund.code"
+          >
+            {{ locale === 'en' ? fund.name_en ?? fund.name : fund.name }}
+          </option>
+        </select>
+      </label>
+
+      <p
+        v-if="data"
+        class="text-sm text-ink-muted"
+        aria-live="polite"
+      >
+        {{ t('ledger.shown', { shown: rows.length, total: data.total }) }}
+      </p>
+    </div>
 
     <div
       v-if="notConfigured"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         {{ t('ledger.empty') }}
@@ -119,7 +147,7 @@ function isOutflow(type: string): boolean {
 
     <p
       v-else-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       {{ t('ledger.unavailable') }}
@@ -127,7 +155,7 @@ function isOutflow(type: string): boolean {
 
     <div
       v-else-if="rows.length === 0"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         {{ t('ledger.empty') }}
@@ -137,30 +165,31 @@ function isOutflow(type: string): boolean {
       </p>
     </div>
 
-    <!-- Daftar berlabel di bawah 640px; tabel di atasnya. -->
+    <!-- Daftar berlabel di bawah 768px; tabel di atasnya. Nominal tetap
+         elemen paling menonjol (DESIGN.md §4.3). -->
     <ul
       v-else
-      class="flex flex-col gap-2 md:hidden"
+      class="flex flex-col md:hidden"
     >
       <li
         v-for="row in rows"
         :key="row.transaction_id"
-        class="rounded-md border border-line bg-surface p-3"
+        class="border-b border-line py-3"
       >
-        <div class="flex items-start justify-between gap-2">
-          <span class="text-sm text-ink-muted">{{ typeLabel[row.type] ?? row.type }}</span>
+        <p class="text-sm text-ink-muted">
+          {{ dayLabel(row.occurred_on) }} · {{ categoryLabel(row) }}
+        </p>
+        <div class="mt-1 flex items-baseline justify-between gap-3">
+          <span class="min-w-0 text-base">{{ row.description || (typeLabel[row.type] ?? row.type) }}</span>
           <span
-            class="tnum font-medium"
-            :class="isOutflow(row.type) ? 'text-clay' : 'text-forest'"
+            class="tnum shrink-0 font-serif text-xl font-semibold"
+            :class="isOutflow(row.type) ? 'text-clay' : 'text-ink'"
           >
-            {{ amount(row.amount) }}
+            {{ signedAmount(row) }}
           </span>
         </div>
-        <p class="mt-1 text-sm">
-          {{ row.description || categoryLabel(row) }}
-        </p>
         <p class="mt-1 text-xs text-stone">
-          {{ row.fund_code }} · {{ categoryLabel(row) }} · {{ row.occurred_on }}
+          {{ row.fund_code }} · {{ typeLabel[row.type] ?? row.type }}{{ row.method ? ` · ${row.method}` : '' }}
         </p>
       </li>
     </ul>
@@ -187,25 +216,18 @@ function isOutflow(type: string): boolean {
           :key="row.transaction_id"
           class="border-b border-line"
         >
-          <td class="py-2 pr-4">{{ row.occurred_on }}</td>
-          <td class="py-2 pr-4">{{ row.fund_code }}</td>
-          <td class="py-2 pr-4">{{ categoryLabel(row) }}</td>
-          <td class="py-2 pr-4">{{ row.description || '-' }}</td>
+          <td class="py-2.5 pr-4">{{ dayLabel(row.occurred_on) }}</td>
+          <td class="py-2.5 pr-4">{{ row.fund_code }}</td>
+          <td class="py-2.5 pr-4">{{ categoryLabel(row) }}</td>
+          <td class="py-2.5 pr-4">{{ row.description || '-' }}</td>
           <td
-            class="tnum py-2 text-right"
-            :class="isOutflow(row.type) ? 'text-clay' : 'text-forest'"
+            class="tnum py-2.5 text-right"
+            :class="isOutflow(row.type) ? 'text-clay' : 'text-ink'"
           >
-            {{ amount(row.amount) }}
+            {{ signedAmount(row) }}
           </td>
         </tr>
       </tbody>
     </table>
-
-    <p
-      v-if="data && data.total > rows.length"
-      class="text-sm text-ink-muted"
-    >
-      {{ t('ledger.showing', { shown: rows.length, total: data.total }) }}
-    </p>
   </section>
 </template>

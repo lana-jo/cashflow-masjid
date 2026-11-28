@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// Laporan satu bulan: saldo awal, pemasukan, pengeluaran, saldo akhir per dana.
-// Dicetak dari snapshot yang dibuat close_period(), bukan hitung ulang,
-// sehingga angka yang terbit tidak berubah.
+// Laporan satu bulan: saldo akhir dulu, lalu ringkasan masuk/keluar,
+// lalu tabel per dana. Hierarki mengikuti DESIGN.md §5: angka paling
+// kuat, judul kedua. Dicetak dari snapshot close_period(), bukan hitung
+// ulang, sehingga angka yang terbit tidak berubah.
 import { formatIDR } from '~~/shared/money'
 interface ReportResponse {
+  month?: string
   funds: Array<{
     year_month: string
     code: string
@@ -18,6 +20,7 @@ interface ReportResponse {
 }
 
 const route = useRoute()
+const localePath = useLocalePath()
 
 const { t, locale } = useI18n()
 
@@ -57,28 +60,31 @@ const totalIncome = computed(() =>
 const totalExpense = computed(() =>
   (data.value?.funds ?? []).reduce((sum, fund) => sum + BigInt(fund.total_expense), 0n)
 )
+const totalClosing = computed(() =>
+  (data.value?.funds ?? []).reduce((sum, fund) => sum + BigInt(fund.closing_balance), 0n)
+)
 </script>
 
 <template>
-  <section class="report flex flex-col gap-6">
+  <section class="report flex flex-col gap-8">
     <header class="flex flex-col gap-1">
       <p class="text-sm text-ink-muted">
         <NuxtLink
-          :to="locale === 'en' ? '/en/laporan' : '/laporan'"
-          class="text-forest hover:underline"
+          :to="localePath('/laporan')"
+          class="km-link"
         >
           Laporan
         </NuxtLink>
         / {{ monthLabel(month) }}
       </p>
-      <h1 class="font-serif text-3xl">
+      <h1 class="font-serif text-2xl sm:text-3xl">
         Laporan Keuangan {{ monthLabel(month) }}
       </h1>
     </header>
 
     <p
       v-if="!month"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       {{ t('report.month_not_found') }}
@@ -86,7 +92,7 @@ const totalExpense = computed(() =>
 
     <p
       v-else-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       {{ t('report.month_not_found') }}
@@ -94,7 +100,7 @@ const totalExpense = computed(() =>
 
     <div
       v-else-if="!data || data.funds.length === 0"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         {{ t('report.empty') }}
@@ -105,21 +111,22 @@ const totalExpense = computed(() =>
     </div>
 
     <template v-else>
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div class="rounded-md border border-line bg-surface p-4">
-          <p class="text-sm text-ink-muted">
-            {{ t('report.total_income') }}
+      <!-- Saldo akhir: tokoh utama halaman (DESIGN.md §5). -->
+      <div>
+        <p class="km-eyebrow">
+          {{ t('report.closing') }}
+        </p>
+        <p class="tnum km-amount-lg mt-1 sm:text-4xl">
+          {{ amount(totalClosing.toString()) }}
+        </p>
+        <div class="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+          <p class="tnum text-sm">
+            <span class="text-ink-muted">{{ t('report.total_income') }}: </span>
+            <span class="font-semibold text-forest">{{ amount(totalIncome.toString()) }}</span>
           </p>
-          <p class="tnum mt-1 font-serif text-xl text-forest">
-            {{ amount(totalIncome.toString()) }}
-          </p>
-        </div>
-        <div class="rounded-md border border-line bg-surface p-4">
-          <p class="text-sm text-ink-muted">
-            {{ t('report.total_expense') }}
-          </p>
-          <p class="tnum mt-1 font-serif text-xl text-clay">
-            {{ amount(totalExpense.toString()) }}
+          <p class="tnum text-sm">
+            <span class="text-ink-muted">{{ t('report.total_expense') }}: </span>
+            <span class="font-semibold text-clay">− {{ amount(totalExpense.toString()) }}</span>
           </p>
         </div>
       </div>
@@ -143,13 +150,13 @@ const totalExpense = computed(() =>
             :key="fund.code"
             class="border-b border-line"
           >
-            <th scope="row" class="py-2 pr-4 font-normal">
+            <th scope="row" class="py-2.5 pr-4 font-normal">
               {{ locale === 'id' ? fund.name : fund.name_en ?? fund.name }}
             </th>
-            <td class="tnum py-2 pr-4 text-right">{{ amount(fund.opening_balance) }}</td>
-            <td class="tnum py-2 pr-4 text-right text-forest">{{ amount(fund.total_income) }}</td>
-            <td class="tnum py-2 pr-4 text-right text-clay">{{ amount(fund.total_expense) }}</td>
-            <td class="tnum py-2 text-right font-medium">{{ amount(fund.closing_balance) }}</td>
+            <td class="tnum py-2.5 pr-4 text-right">{{ amount(fund.opening_balance) }}</td>
+            <td class="tnum py-2.5 pr-4 text-right text-forest">{{ amount(fund.total_income) }}</td>
+            <td class="tnum py-2.5 pr-4 text-right text-clay">− {{ amount(fund.total_expense) }}</td>
+            <td class="tnum py-2.5 text-right font-medium">{{ amount(fund.closing_balance) }}</td>
           </tr>
         </tbody>
       </table>
