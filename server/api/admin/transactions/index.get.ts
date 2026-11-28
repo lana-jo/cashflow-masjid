@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
       fund:funds (id, code, name),
       category:categories (id, name)
     `)
+    .is('deleted_at', null)
     .order('occurred_on', { ascending: false })
     .order('created_at', { ascending: false })
     .range(query.offset, query.offset + query.limit - 1)
