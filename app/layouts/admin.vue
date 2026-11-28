@@ -14,13 +14,33 @@ async function logout() {
 <template>
   <div class="min-h-dvh bg-paper">
     <header class="border-b border-line bg-surface">
-      <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <NuxtLink to="/admin" class="font-serif text-lg">
           Admin Keuangan
         </NuxtLink>
+
+        <nav
+          class="flex flex-wrap items-center gap-x-4"
+          aria-label="Navigasi admin"
+        >
+          <NuxtLink
+            v-for="item in [
+              { to: '/admin/transactions', label: 'Transaksi' },
+              { to: '/admin/periods', label: 'Periode' },
+              { to: '/admin/funds', label: 'Dana' },
+              { to: '/admin/settings', label: 'Pengaturan' }
+            ]"
+            :key="item.to"
+            :to="item.to"
+            class="inline-flex min-h-11 items-center text-base text-ink hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            {{ item.label }}
+          </NuxtLink>
+        </nav>
+
         <button
           type="button"
-          class="min-h-11 rounded-md border border-line-strong px-4 text-base text-forest hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          class="ml-auto min-h-11 rounded-md border border-line-strong px-4 text-base text-forest hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
           @click="logout"
         >
           Keluar

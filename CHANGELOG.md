@@ -8,7 +8,60 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.3.0.
+Belum ada perubahan setelah 1.4.0.
+
+---
+
+## [1.4.0] - 2026-11-29
+
+Pengelolaan dana, pengaturan masjid, dan dasbor admin.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `shared/fund-schemas.ts` | zod dana, kategori, pengaturan, rekening |
+| `server/api/admin/funds/{index.post,[id].patch,all.get}.ts` | tambah/ubah dana, daftar lengkap termasuk nonaktif |
+| `server/api/admin/categories/index.post.ts` | tambah kategori per dana |
+| `server/api/admin/settings/{index.get,index.patch}.ts` | identitas masjid |
+| `server/api/admin/dashboard.get.ts` | saldo, draft, periode terbuka, lampiran pending |
+| `app/pages/admin/funds.vue` | dana + kategori, aktif/nonaktif |
+| `app/pages/admin/settings.vue` | identitas masjid dan preferensi |
+| `app/pages/admin/index.vue` | dasbor berisi data nyata |
+| `app/layouts/admin.vue` | navigasi admin |
+| `tests/server/fund-schemas.test.ts` | 23 uji kontrak |
+
+### Perilaku
+
+- Dana tidak dihapus, hanya dinonaktifkan, sehingga riwayat transaksi tetap utuh.
+- Kategori "Saldo Awal" tetap dibuat otomatis oleh trigger saat dana dibuat; form hanya menambah kategori biasa.
+- Kode dana divalidasi sebagai slug: huruf kecil, angka, tanda hubung tunggal. Ini yang menjaga URL publik tidak berubah bentuk.
+- Dasbor menyebut hal yang menuntut tindakan: draft yang menghalangi tutup buku, lampiran yang belum diblur, periode terbuka.
+
+### Diperbaiki
+
+1. **Layout admin tidak pernah terpakai.** Tidak satu pun halaman admin memanggil `definePageMeta({ layout: 'admin' })`, sehingga halaman admin tampil dengan navigasi publik (Beranda/Laporan/Transaksi/Donasi) dan tanpa menu admin. Hanya terlihat saat halaman dijalankan.
+2. **503 di halaman admin tampil sebagai galat**, tidak konsisten dengan halaman publik. Kini keadaan kosong dengan penjelasan penyiapan.
+3. **`definePageMeta` di atas `import`** memicu `import/first`; dipindah setelah import.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 110 lulus (23 uji baru) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,1 detik |
+| `/admin`, `/admin/funds`, `/admin/settings`, `/admin/transactions`, `/admin/periods` | 200 dengan shell admin (menu Transaksi/Periode/Dana/Pengaturan) |
+| `/admin/login` | 200 tanpa shell admin |
+| `/` | 200 dengan navigasi publik |
+| API admin tanpa sesi | 401; POST tanpa origin 403 |
+
+### Belum diverifikasi
+
+1. **Semua form ini belum pernah menulis ke Supabase.** Yang terbukti: validasi skema, guard, dan tata letak.
+2. **Rekening donasi belum bisa ditambah dari UI.** Endpoint GET ada, POST belum; halaman Pengaturan hanya menampilkannya.
+3. **Halaman admin belum dilihat di 320px dan 1440px oleh mata.**
 
 ---
 

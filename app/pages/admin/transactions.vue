@@ -3,6 +3,7 @@
 // Bendahara sering memasukkan 20 transaksi sekali duduk (SPEC §5.1), jadi
 // tombol "Simpan dan tambah lagi" mempertahankan pilihan dana dan kategori.
 import { formatIDR } from '~~/shared/money'
+definePageMeta({ layout: 'admin' })
 
 interface FundRow { id: string, code: string, name: string, kind: string }
 interface CategoryRow { id: string, fund_id: string, direction: 'income' | 'expense', name: string }

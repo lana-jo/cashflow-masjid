@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatIDR } from '~~/shared/money'
+definePageMeta({ layout: 'admin' })
 
 // Daftar periode untuk tutup buku dan publikasi.
 interface PeriodsResponse {

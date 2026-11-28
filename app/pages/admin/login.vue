@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Halaman login tanpa shell admin: belum ada sesi, jadi nav admin tidak berguna
+definePageMeta({ layout: false })
 // Halaman login admin. Tanpa registrasi publik (D6): akun dibuat manual.
 const email = ref('')
 const password = ref('')
