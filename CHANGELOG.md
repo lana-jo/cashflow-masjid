@@ -27,7 +27,12 @@ Milestone **M0: bootstrap proyek**. Repo git dibuat, Nuxt 4 berjalan, dua locale
 | `i18n/locales/id.json`, `en.json` | label navigasi dan judul halaman |
 | `eslint.config.mjs` | `no-restricted-imports` melarang impor modul server dari `app/` |
 | `tsconfig.json` | project references ke `.nuxt/tsconfig.*.json` |
-| `.github/workflows/ci.yml` | install, prepare, typecheck, lint, build, pemeriksaan kebocoran `service_role` |
+| `.github/workflows/ci.yml` | install, prepare, typecheck, lint, test, build, pemeriksaan kebocoran `service_role` |
+| `.github/workflows/backup.yml` | dump harian ke R2, keep-alive `select 1`, retensi 30 hari, gagal jelas bila secret kosong |
+| `shared/money.ts` | `parseAmount` dan `formatIDR` berbasis `bigint`, tanpa desimal |
+| `tests/money.test.ts` | 11 test: sufiks `rb`/`jt`, pemisah ribuan, penolakan `1,5jt`, batas tampilan |
+| `vitest.config.ts` | include `tests/**/*.test.ts`, environment node |
+| `README.md` | ringkasan proyek, prinsip, status, perintah, batasan paket gratis |
 | `supabase/config.toml` | hasil `supabase init`, belum terhubung ke proyek |
 | `.gitignore` | `node_modules` (termasuk bentuk symlink), `.output`, `.nuxt`, `.env`, artefak uji |
 
@@ -43,6 +48,9 @@ Milestone **M0: bootstrap proyek**. Repo git dibuat, Nuxt 4 berjalan, dua locale
 2. **TypeScript dipaksa 5.9.3.** `typescript@7.0.2` tersedia, tetapi `@typescript-eslint/typescript-estree@8.74.0` mensyaratkan `<6.1.0`, sehingga pnpm memasang dua versi dan menautkan yang lama ke root. Manifest kini menyebut versi yang benar-benar dipakai (D19).
 3. **`vue-router` 4 membayangi `vue-router` 5 milik Nuxt.** Menyebabkan peringatan `vue-router/volar/sfc-route-blocks` saat typecheck. Dihapus dari `dependencies`; Nuxt memasoknya sendiri.
 4. **`.nuxt` basi.** Setelah `vue-router` dibersihkan, direktori `.nuxt` masih menyimpan path versi lama. Dihapus dan digenerate ulang.
+5. **`pnpm/action-setup@v4` gagal pada run CI pertama.** Versi pnpm ditulis di workflow sekaligus di `packageManager`, sehingga action menolak dengan `ERR_PNPM_BAD_PM_VERSION`. Blok `version` dihapus; `package.json` yang menentukan. Run kedua hijau.
+6. **`tailwindcss` tidak ada di manifest** padahal `main.css` memakai `@import "tailwindcss"`. Build gagal `Can't resolve 'tailwindcss'`. Ditambahkan sebagai devDependency 4.3.5.
+7. **Bug tipe di `shared/money.ts`.** `match[1]` dan `match[2]` bisa `undefined` menurut `noUncheckedIndexedAccess`. Ditemukan typecheck, bukan review. Diperbaiki dengan narrow eksplisit.
 
 ### Diverifikasi
 
@@ -62,11 +70,33 @@ Milestone **M0: bootstrap proyek**. Repo git dibuat, Nuxt 4 berjalan, dua locale
 
 ### Belum diverifikasi
 
-1. **CI belum pernah jalan.** Workflow ditulis dan dibaca, tetapi repo ini belum punya remote. Bukti hijau baru ada setelah push pertama.
-2. **Tampilan belum dilihat.** Model ini tidak menerima input gambar. Halaman dinilai lewat HTML dan CSS hasil build, bukan lewat mata. Ini juga berlaku untuk `pnpm dev`: status 200 dan isi HTML sudah dibuktikan, halamannya belum pernah dilihat.
-3. **Public Sans `tnum`** masih belum terverifikasi: font belum di-self-host, dan CSS yang memuatnya belum diuji dengan digit nyata.
+1. **Tampilan belum dilihat.** Model ini tidak menerima input gambar. Halaman dinilai lewat HTML dan CSS hasil build, bukan lewat mata. Ini juga berlaku untuk `pnpm dev`: status 200 dan isi HTML sudah dibuktikan, halamannya belum pernah dilihat.
+2. **Public Sans `tnum`** masih belum terverifikasi: font belum di-self-host, dan CSS yang memuatnya belum diuji dengan digit nyata.
+3. **`workflow backup` belum pernah berjalan.** Secret `SUPABASE_DB_URL` dan R2 belum diisi, sehingga langkah "Check secrets are configured" belum pernah dieksekusi pada lingkungan nyata. Perilaku gagal-jelas sudah ditulis, bukan dibuktikan.
+4. **Belum ada database, migrasi, autentikasi, atau transaksi.** M0 hanya kerangka.
+5. **Anotasi CI**: `actions/checkout@v4`, `actions/setup-node@v4`, dan `pnpm/action-setup@v4` masih menargetkan Node 20 dan dipaksa berjalan di Node 24. Berfungsi sekarang, tetapi perlu naik versi action sebelum paksaan itu dicabut.
 
+### CI di GitHub Actions
 
+Repo publik: https://github.com/lana-jo/cashflow-masjid
+
+Run `46139400334` pada commit `fa44a93`: **11 dari 11 langkah hijau**.
+
+| Langkah | Status |
+| --- | --- |
+| Set up job, checkout, pnpm setup, setup-node | ✓ |
+| Install | ✓ |
+| Prepare Nuxt | ✓ |
+| Typecheck | ✓ |
+| Lint | ✓ |
+| Unit test | ✓ |
+| Build | ✓ |
+| Guard service_role leak | ✓ |
+| Complete job | ✓ |
+
+Run sebelumnya (`46139267640`) gagal di langkah `pnpm/action-setup` dengan `ERR_PNPM_BAD_PM_VERSION`. Dicatat sebagai temuan 5 di atas, bukan dihapus dari riwayat.
+
+---
 ---
 
 ## [0.4.1] - 2026-11-28
@@ -351,7 +381,7 @@ Belum ada. Tidak ada kode, tidak ada API, tidak ada skema yang terpasang.
 
 | Versi | Isi |
 | --- | --- |
-| 0.5.0 | M0–M1: bootstrap Nuxt, skema migrasi 01–09, uji aturan B1–B6 |
-| 0.6.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
-| 0.7.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
+| 0.6.0 | M1: skema migrasi 01–09, uji aturan B1–B6 |
+| 0.7.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
+| 0.8.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
 | 1.0.0 | M6: hardening, uji RLS lengkap, backup teruji, serah terima |
