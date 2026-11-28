@@ -8,7 +8,55 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.6.0.
+Belum ada perubahan setelah 0.7.0.
+
+---
+
+## [0.7.0] - 2026-11-28
+
+Migrasi 14 sampai 16: pelacakan impor, audit log append-only, dan view publik.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `..._0014_import_batches.sql` | `import_batches`, kolom `import_batch_id` di transaksi |
+| `..._0015_audit_logs.sql` | `audit_logs` append-only, trigger audit pada 7 tabel |
+| `..._0016_public_views.sql` | 7 view publik `v_public_*`, policy `import_batches` |
+| `tests/db/audit-and-views.test.ts` | 12 uji: audit tidak bisa diubah, view tidak bocor |
+
+### View publik
+
+| View | Isi | Jaminan |
+| --- | --- | --- |
+| `v_public_balances` | saldo per dana aktif | hanya transaksi `published`, tanpa `donor_name` |
+| `v_public_periods` | daftar periode terbit | hanya `status = 'published'` |
+| `v_public_period_funds` | snapshot laporan per dana | dari tabel snapshot, bukan hitung ulang |
+| `v_public_ledger` | jurnal terbit | `donor_name` tidak ada kolomnya |
+| `v_public_attachments` | bukti transaksi terbit | `redaction_status <> 'pending'` |
+| `v_public_mosque_info` | identitas masjid | kolom internal tidak ikut |
+| `v_public_bank_accounts` | rekening aktif | hanya `is_active` |
+
+### Diperbaiki
+
+1. **`references ... on delete set null` ditulis di posisi salah.** Postgres menolaknya sebagai syntax error; `on delete` adalah klausa constraint, bukan bagian ekspresi kolom.
+2. **`import_batches` punya RLS tanpa policy.** Tanpa policy, tabel menolak semua baris termasuk untuk admin, sehingga fitur impor tidak akan pernah bisa dipakai. Policy admin ditambahkan.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 49 lulus (11 uang, 18 aturan bisnis, 8 tutup buku, 12 audit dan view) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 11,5 detik |
+
+### Belum diverifikasi
+
+1. **Audit log tidak mencatat `ip` dan `user_agent`.** Kolomnya ada, tapi trigger tidak mengisinya, karena PostgREST tidak meneruskan header itu ke Postgres. Pengisian harus lewat server route.
+2. **`v_public_ledger` belum punya pagination atau filter di level database.** Semua baris terbit dikembalikan; pembatasan dilakukan aplikasi.
+3. **`mustahik` dan `distributions` belum ada.** Itu migrasi 17, bagian P1.
+4. **View publik belum punya uji performa.** Belum diukur apakah `v_public_balances` tetap wajar pada ribuan transaksi.
 
 ---
 
@@ -454,7 +502,8 @@ Belum ada. Tidak ada kode, tidak ada API, tidak ada skema yang terpasang.
 
 | Versi | Isi |
 | --- | --- |
-| 0.6.0 | M1: skema migrasi 01–09, uji aturan B1–B6 |
-| 0.7.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
-| 0.8.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
+| 0.6.0 | M1: skema migrasi 01–13, uji B1–B9 |
+| 0.7.0 | M1 lanjutan: impor, audit, view publik |
+| 0.8.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
+| 0.9.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
 | 1.0.0 | M6: hardening, uji RLS lengkap, backup teruji, serah terima |

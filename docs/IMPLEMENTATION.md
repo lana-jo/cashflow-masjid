@@ -437,7 +437,7 @@ Sisa milestone:
 
 | # | Milestone | Definisi selesai | Estimasi |
 | --- | --- | --- | --- |
-| M1 | Skema 01–13 | migrasi terpasang di Supabase dev, uji B1–B7 lulus di sana | sisa: 0,5 jam setelah proyek dev ada |
+| M1 | Skema 01–16 | migrasi terpasang di Supabase dev, uji B1–B9 lulus di sana | sisa: 0,5 jam setelah proyek dev ada |
 | M2 | Auth + admin shell | login jalan, guard menolak anon, layout admin | 1,5 jam |
 | M3 | CRUD transaksi + upload | input, edit, transfer, lampiran + blur | 3 jam |
 | M4 | Tutup buku + publik | snapshot, publish, laporan ID/EN, cetak | 3 jam |
