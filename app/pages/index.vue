@@ -75,20 +75,27 @@ const notConfigured = computed(() => {
       <li
         v-for="fund in data.funds"
         :key="fund.fund_id"
-        class="rounded-md border border-line bg-surface p-4"
       >
-        <p class="text-sm text-ink-muted">
-          {{ locale === 'id' ? fund.name : fund.name_en ?? fund.name }}
-        </p>
-        <p class="tnum mt-1 font-serif text-2xl">
-          {{ formatIDR(BigInt(fund.balance), locale === 'en' ? 'en' : 'id') }}
-        </p>
-        <p
-          v-if="fund.description"
-          class="mt-2 text-sm text-ink-muted"
+        <NuxtLink
+          :to="locale === 'en' ? `/en/dana/${fund.code}` : `/dana/${fund.code}`"
+          class="block rounded-md border border-line bg-surface p-4 hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
         >
-          {{ fund.description }}
-        </p>
+          <p class="text-sm text-ink-muted">
+            {{ locale === 'id' ? fund.name : fund.name_en ?? fund.name }}
+          </p>
+          <p class="tnum mt-1 font-serif text-2xl">
+            {{ formatIDR(BigInt(fund.balance), locale === 'en' ? 'en' : 'id') }}
+          </p>
+          <p
+            v-if="fund.description"
+            class="mt-2 text-sm text-ink-muted"
+          >
+            {{ fund.description }}
+          </p>
+          <p class="mt-2 text-sm text-forest">
+            {{ t('fund.open') }}
+          </p>
+        </NuxtLink>
       </li>
     </ul>
 

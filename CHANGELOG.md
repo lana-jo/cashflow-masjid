@@ -8,7 +8,56 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.2.0.
+Belum ada perubahan setelah 1.3.0.
+
+---
+
+## [1.3.0] - 2026-11-29
+
+Halaman per dana dengan grafik tren, dan navigasi publik.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `server/api/public/funds/[code].get.ts` | satu dana: saldo + riwayat 12 bulan dari snapshot |
+| `app/components/TrendChart.vue` | grafik garis SVG murni, tanpa pustaka |
+| `app/pages/dana/[code].vue` | saldo, akad, grafik, tabel riwayat |
+| `app/layouts/default.vue` | navigasi publik + tombol ganti bahasa |
+
+### Detail grafik
+
+- SVG murni, tanpa pustaka (DESIGN §4.8 butir 3). Lebar 320px, diskalakan `w-full`.
+- Sumbu Y selalu dari nol. Saldo bisa besar dan memangkas sumbu menyesatkan pembaca laporan keuangan sekaligus memicu label "skala tidak dari nol" (DESIGN §3.4 butir 3).
+- Maksimum 6 label sumbu X; sisanya disembunyikan, bukan diputar (DESIGN §4.7 butir 3).
+- Tabel alternatif disediakan dengan `sr-only` untuk pembaca layar (DESIGN §3.4 butir 4).
+- Warna seri memakai `--color-forest` yang sudah lolos ambang 3:1.
+
+### Diperbaiki
+
+1. **`</header>` tanpa pembuka** di template halaman dana; parse template gagal.
+2. **Variabel `span` tidak terpakai** di grafik; dihapus bersama logika min yang tidak lagi dipakai.
+3. **503 di halaman dana tampil sebagai galat**, tidak konsisten dengan halaman publik lain. Kini keadaan kosong.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 87 lulus |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,2 detik |
+| `nuxt preview`: `/`, `/laporan`, `/transaksi`, `/donasi`, `/dana/infaq`, `/en/dana/infaq` | 200 semua |
+| Navigasi publik | tampil di semua halaman, tombol bahasa berpindah ID/EN |
+| `design-lint.mjs` pada grafik dan halaman dana | `0 violation(s)` |
+| anti-slop grep pada berkas baru | kosong |
+
+### Belum diverifikasi
+
+1. **Grafik belum pernah menggambar data nyata.** Dengan nol atau satu titik, grafik tidak dirender dan hanya tabel kosong yang tampil; itu perilaku yang ditulis, bukan yang diuji dengan angka.
+2. **Grafik belum dilihat di 320px.** Tujuh label sudah dibatasi, tetapi tampilannya belum diperiksa mata.
+3. **Navigasi bawah melayang belum dipasang.** Prototipe sudah diuji di sesi sebelumnya, integrasi ke layout Nuxt belum.
+4. **`/galeri` belum ada** (P1, butuh lampiran kegiatan).
 
 ---
 

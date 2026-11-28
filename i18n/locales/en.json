@@ -22,7 +22,8 @@
     "income": "Income",
     "expense": "Expense",
     "closing": "Closing balance",
-    "fund": "Fund"
+    "fund": "Fund",
+    "opening_month": "Month"
   },
   "balances": {
     "empty": "No published reports",
@@ -55,5 +56,14 @@
     "copy": "Copy number",
     "copied": "Copied",
     "chair": "DKM: {name}"
+  },
+  "fund": {
+    "not_found": "Fund not found",
+    "not_found_hint": "This fund is not active yet or the link has changed.",
+    "unavailable": "The fund page is not available right now. Please try reloading in a moment.",
+    "balance": "Current balance",
+    "trend": "12-month balance trend",
+    "history": "Monthly history",
+    "open": "View details"
   }
 }

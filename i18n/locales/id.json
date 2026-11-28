@@ -22,7 +22,8 @@
     "income": "Pemasukan",
     "expense": "Pengeluaran",
     "closing": "Saldo akhir",
-    "fund": "Dana"
+    "fund": "Dana",
+    "opening_month": "Bulan"
   },
   "balances": {
     "empty": "Belum ada laporan terbit",
@@ -55,5 +56,14 @@
     "copy": "Salin nomor",
     "copied": "Tersalin",
     "chair": "DKM: {name}"
+  },
+  "fund": {
+    "not_found": "Dana tidak ditemukan",
+    "not_found_hint": "Dana ini belum aktif atau tautannya sudah berubah.",
+    "unavailable": "Halaman dana belum tersedia. Coba muat ulang beberapa saat lagi.",
+    "balance": "Saldo saat ini",
+    "trend": "Tren saldo 12 bulan",
+    "history": "Riwayat bulanan",
+    "open": "Lihat rincian"
   }
 }
