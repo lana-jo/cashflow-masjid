@@ -3,11 +3,15 @@
     "home": "Beranda",
     "report": "Laporan",
     "donate": "Donasi",
-    "transactions": "Transaksi"
+    "transactions": "Transaksi",
+    "admin": "Admin"
   },
   "home": {
     "title": "Laporan Keuangan",
-    "subtitle": "Pemasukan dan pengeluaran masjid, diperbarui berkala"
+    "subtitle": "Pemasukan dan pengeluaran masjid, diperbarui berkala",
+    "balance_label": "Saldo total semua dana",
+    "per_fund": "Saldo per dana",
+    "see_report": "Lihat laporan bulan terakhir"
   },
   "report": {
     "empty": "Belum ada periode terbit",
@@ -47,7 +51,9 @@
     "type_opening": "Saldo awal",
     "type_transfer_in": "Transfer masuk",
     "type_transfer_out": "Transfer keluar",
-    "shown": "Menampilkan {shown} dari {total} transaksi"
+    "shown": "Menampilkan {shown} dari {total} transaksi",
+    "period": "Periode",
+    "filter": "Saring"
   },
   "donate": {
     "unavailable": "Informasi donasi belum tersedia. Coba muat ulang beberapa saat lagi.",
@@ -64,6 +70,10 @@
     "balance": "Saldo saat ini",
     "trend": "Tren saldo 12 bulan",
     "history": "Riwayat bulanan",
-    "open": "Lihat rincian"
-  }
+    "open": "Lihat rincian",
+    "opening": "Saldo awal",
+    "income": "Pemasukan",
+    "expense": "Pengeluaran"
+  },
+  "brand": "Laporan Keuangan"
 }

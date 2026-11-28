@@ -3,11 +3,15 @@
     "home": "Home",
     "report": "Reports",
     "donate": "Donate",
-    "transactions": "Transactions"
+    "transactions": "Transactions",
+    "admin": "Admin"
   },
   "home": {
     "title": "Financial Report",
-    "subtitle": "Mosque income and spending, updated regularly"
+    "subtitle": "Mosque income and spending, updated regularly",
+    "balance_label": "Total balance of all funds",
+    "per_fund": "Balance per fund",
+    "see_report": "See the latest monthly report"
   },
   "report": {
     "empty": "No published periods",
@@ -47,7 +51,9 @@
     "type_opening": "Opening",
     "type_transfer_in": "Transfer in",
     "type_transfer_out": "Transfer out",
-    "shown": "Showing {shown} of {total} transactions"
+    "shown": "Showing {shown} of {total} transactions",
+    "period": "Period",
+    "filter": "Filter"
   },
   "donate": {
     "unavailable": "Donation information is not available right now. Please try reloading in a moment.",
@@ -64,6 +70,10 @@
     "balance": "Current balance",
     "trend": "12-month balance trend",
     "history": "Monthly history",
-    "open": "View details"
-  }
+    "open": "View details",
+    "opening": "Opening balance",
+    "income": "Income",
+    "expense": "Expense"
+  },
+  "brand": "Financial Report"
 }
