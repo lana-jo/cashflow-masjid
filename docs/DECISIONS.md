@@ -318,13 +318,14 @@ sekarang, bukan saat M0.
 2. `FloatingNav.vue` memakai kelas global, bukan scoped style, karena
    fallback `@supports` dan `prefers-reduced-transparency` perlu satu
    sumber kebenaran di CSS.
-3. Nav melayang hanya di layout publik. Publik memakai navbar atas di
-   1024px ke atas; admin memakai sidebar kiri statis dari 768px ke atas
-   (tablet sampai desktop) dan kepala ringkas di bawahnya: bendahara
-   memakai desktop dengan form panjang, dan tombol simpan lengkat di
-   form transaksi lebih penting daripada nav bawah. Halaman login
-   berdiri sendiri di tengah, tanpa shell, karena belum ada sesi untuk
-   dinavigasi.
+3. Publik memakai navbar atas di 1024px ke atas, nav bawah melayang di
+   bawahnya. Admin memakai sidebar kiri statis dari 768px ke atas, dan
+   nav bawah melayang di bawahnya: pengguna meminta nav melayang juga
+   di tablet terkecil ke bawah. Karena 320px hanya muat 4 item berlabel
+   (64px per item), tujuan kelima admin (Pengaturan) masuk panel
+   "Lainnya" di dalam pil, sesuai DESIGN §4.6 butir 1. Tombol simpan
+   modal tetap di atas nav (modal terpisah dari nav di z-index dan
+   tinggi), dan nav sembunyi saat field modal difokuskan.
 4. Ikon dari `AppIcon.vue` satu set monoline SVG; tidak ada pustaka ikon
    baru dan tidak ada emoji.
 5. Keluaran pengeluaran memakai tanda minus tipografis `−`, bukan hanya
@@ -336,3 +337,15 @@ sekarang, bukan saat M0.
 **Yang tidak diubah dengan sengaja**: `TrendChart.vue` (sudah sesuai §3.4),
 halaman admin `periods`, `export`, `settings` hanya berganti kelas, dan
 seluruh `server/` serta `supabase/`.
+
+---
+
+## D23. CRUD admin memakai modal, bukan halaman terpisah
+
+**Keputusan**: tambah/ubah dana, kategori, transaksi, dan transfer semua lewat modal (`KmModal.vue`); daftar tetap terlihat sebagai konteks di belakangnya.
+
+**Alasan**: bendahara mengedit satu baris sambil membandingkan dengan daftar; pindah halaman kehilangan posisi gulir dan konteks. Modal juga menampung konfirmasi hapus dan form transfer tanpa route baru.
+
+**Konsekuensi**: `KmModal.vue` dibangun di atas `role="dialog"` + Teleport, bukan pustaka modal baru; bundle tidak bertambah. Fokus pindah ke field pertama saat buka; Escape, klik backdrop, dan tombol tutup menutup. Fokus trap penuh (Tab berputar di dalam modal) belum diimplementasikan dan dicatat sebagai utang aksesibilitas yang diketahui.
+
+**Catatan**: endpoint `/api/admin/transfer` sudah ada sejak M5 tapi belum punya UI; modal ini mengisinya. Kategori `system_key` (transfer otomatis) tidak bisa diubah dari UI karena namanya dipakai logika transfer.

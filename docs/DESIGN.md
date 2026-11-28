@@ -247,7 +247,7 @@ Navigasi bawah **melayang**: bukan bar yang menempel penuh di tepi bawah, melain
 
 Struktur:
 
-1. Maksimum 4 tujuan utama: Beranda, Laporan, Transaksi, Pengaturan. Bila lebih, pindahkan ke halaman "Lainnya", bukan hamburger tersembunyi untuk semua.
+1. Maksimum 4 tujuan utama per pil. Di 320px tiap item hanya dapat 64px dan label terpanjang yang muat pada 11px sekitar 60px, jadi tujuan kelima masuk panel "Lainnya" di dalam pil, bukan hamburger tersembunyi untuk semua.
 2. Tiap item memakai label teks ditambah ikon. Ikon saja tidak cukup; label harus selalu terlihat.
 3. Satu item aktif ditandai dengan latar `--forest` 12% dan teks `--forest`. Bukan hanya warna ikon, karena itu melanggar aturan "status tidak boleh hanya warna".
 4. Tinggi nav 56px, tiap target sentuh minimal 44px.
@@ -259,7 +259,7 @@ Perilaku:
 2. Timer idle 600ms. Diperbarui setiap event scroll. Di atas 1000ms nav terasa lambat muncul, di bawah 300ms nav muncul di tengah guliran. Uji dengan jari, bukan hanya scrollTo.
 3. Saat field input difokuskan (keyboard HP terbuka), nav sembunyi dan timer dihentikan supaya tidak muncul di atas field yang sedang ditik. Setelah fokus lepas, nav muncul kembali setelah idle. Pendekatan berbasis `focusin`/`focusout` lebih stabil daripada menebak tinggi keyboard lewat `visualViewport`. Tetap uji di M3, jangan diasumsikan.
 4. Nav tidak boleh menutupi tombol simpan yang lengket. Keduanya tidak boleh menempati area bawah yang sama; form panjang menyembunyikan nav saat menggulir.
-5. Di 1024px ke atas, navigasi publik berpindah ke navbar atas, statis, tanpa blur. Admin memakai sidebar kiri statis dari 768px ke atas (tablet sampai desktop), tanpa blur dan tanpa radius khusus. Struktur menu sama di semua bentuk, bukan menu berbeda.
+5. Di 1024px ke atas, navigasi publik berpindah ke navbar atas, statis, tanpa blur. Admin memakai sidebar kiri statis dari 768px ke atas (tablet sampai desktop), tanpa blur dan tanpa radius khusus; di bawah 768px admin memakai nav bawah melayang yang sama dengan publik. Struktur menu sama di semua bentuk, bukan menu berbeda.
 6. Di bawah 768px, admin dan publik sama-sama memakai kepala ringkas; perbedaan hanya pada isi (admin punya menu kontekstual, publik memakai nav bawah melayang). Nav bawah melayang hanya di sisi publik: form panjang admin butuh tombol simpan lengkat, bukan pil nav.
 
 Pengecualian yang sah:

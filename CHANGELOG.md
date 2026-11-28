@@ -8,6 +8,31 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
+### Diperbaiki: RangeError "Invalid time value" pada label bulan
+
+`year_month` di database bertipe `date` ("2026-11-01") tetapi semua
+`monthLabel` menambahkan "-01" lagi menjadi "2026-11-01-01", sehingga
+dasbor admin melempar RangeError begitu ada periode terbuka. Diperbaiki
+lewat `shared/year-month.ts`: menerima "YYYY-MM" maupun "YYYY-MM-DD",
+mengembalikan null untuk input tidak sah (bukan melempar). Dipakai di
+dasbor admin, halaman periode, daftar laporan publik, laporan bulanan,
+halaman dana, dan TrendChart.
+
+### Ditambah: CRUD admin lewat modal
+
+| Berkas | Isi |
+| --- | --- |
+| `app/components/KmModal.vue` | baru: modal `role="dialog"`, tutup via Escape, klik backdrop, dan tombol tutup; fokus masuk ke field pertama saat buka |
+| `app/pages/admin/funds.vue` | tambah/ubah dana dan kategori lewat modal; tombol aksi pindah ke atas daftar |
+| `app/pages/admin/transactions.vue` | tambah transaksi lewat modal ("Simpan dan tambah lagi" membuka modal baru dengan dana/kategori tetap terpilih); daftar punya aksi Ubah, Terbitkan, Hapus (modal konfirmasi), dan modal Transfer antar dana |
+| `server/api/admin/categories/[id].patch.ts` | baru: ubah kategori (nama, aktif/nonaktif) sesuai `updateCategorySchema` yang sudah ada |
+| `server/api/admin/transactions/index.get.ts` | daftar admin menyembunyikan transaksi yang sudah di-soft-delete (`deleted_at`) |
+
+Endpoint transfer (`/api/admin/transfer`) sebelumnya sudah ada tapi belum
+punya UI; kini dipanggil dari modal. Transfer tercatat sebagai dua baris
+dengan `transfer_id` sama (B5), diverifikasi lewat browser: kaki keluar
+dan masuk tampil di daftar masing-masing dana.
+
 ### Diubah: redesign UI (18 berkas app/, tanpa perubahan skema atau API)
 
 | Berkas | Isi |
@@ -27,10 +52,10 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 Semua perubahan hanya tata letak dan kelas; data, locale keys yang ada,
 dan alur tidak berubah. Tanda pengeluaran memakai `−` tipografis, bukan
 hanya warna (DESIGN §6 butir 5). Publik memakai navbar atas di 1024px
-ke atas; admin memakai sidebar statis dari 768px ke atas dan kepala
-ringkas di bawahnya; nav melayang hanya untuk sisi publik karena tombol
-simpan lengkat di form transaksi lebih penting daripada nav bawah.
-Halaman login berdiri sendiri di tengah, tanpa shell.
+ke atas; admin memakai sidebar statis dari 768px ke atas dan nav bawah
+melayang di bawahnya, dengan panel "Lainnya" untuk tujuan kelima karena
+320px hanya muat 4 item berlabel. Halaman login berdiri sendiri di
+tengah, tanpa shell.
 
 Diverifikasi: `vue-tsc --noEmit` bersih, `pnpm lint` bersih, `pnpm vitest
 run` 126/126 hijau, `pnpm build` sukses, tanpa `service_role` di
