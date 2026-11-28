@@ -26,11 +26,11 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 Semua perubahan hanya tata letak dan kelas; data, locale keys yang ada,
 dan alur tidak berubah. Tanda pengeluaran memakai `−` tipografis, bukan
-hanya warna (DESIGN §6 butir 5). Admin memakai sidebar statis di 1024px
-ke atas (pola sama dengan publik) dan kepala ringkas di bawahnya; nav
-melayang hanya untuk sisi publik karena tombol simpan lengkat di form
-transaksi lebih penting daripada nav bawah. Halaman login berdiri
-sendiri di tengah, tanpa shell.
+hanya warna (DESIGN §6 butir 5). Publik memakai navbar atas di 1024px
+ke atas; admin memakai sidebar statis dari 768px ke atas dan kepala
+ringkas di bawahnya; nav melayang hanya untuk sisi publik karena tombol
+simpan lengkat di form transaksi lebih penting daripada nav bawah.
+Halaman login berdiri sendiri di tengah, tanpa shell.
 
 Diverifikasi: `vue-tsc --noEmit` bersih, `pnpm lint` bersih, `pnpm vitest
 run` 126/126 hijau, `pnpm build` sukses, tanpa `service_role` di

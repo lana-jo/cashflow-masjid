@@ -197,7 +197,7 @@ Aturan penulisan:
 | 390px | iPhone 14/15 | kasus utama |
 | 414px | Android besar | |
 | 768px | tablet | tabel sudah boleh muncul |
-| 1024px | laptop | navigasi samping muncul |
+| 1024px | laptop | navbar publik muncul; sidebar admin sudah sejak 768px |
 | 1440px | desktop | lebar isi dibatasi, jangan melebar penuh |
 
 `320px` bukan formalitas. Bila tabel saldo atau form transaksi pecah di 320px, itu bug, bukan keterbatasan perangkat.
@@ -259,8 +259,8 @@ Perilaku:
 2. Timer idle 600ms. Diperbarui setiap event scroll. Di atas 1000ms nav terasa lambat muncul, di bawah 300ms nav muncul di tengah guliran. Uji dengan jari, bukan hanya scrollTo.
 3. Saat field input difokuskan (keyboard HP terbuka), nav sembunyi dan timer dihentikan supaya tidak muncul di atas field yang sedang ditik. Setelah fokus lepas, nav muncul kembali setelah idle. Pendekatan berbasis `focusin`/`focusout` lebih stabil daripada menebak tinggi keyboard lewat `visualViewport`. Tetap uji di M3, jangan diasumsikan.
 4. Nav tidak boleh menutupi tombol simpan yang lengket. Keduanya tidak boleh menempati area bawah yang sama; form panjang menyembunyikan nav saat menggulir.
-5. Di 1024px ke atas, navigasi berpindah ke samping kiri, statis, tanpa blur dan tanpa radius khusus. Struktur menu sama, bukan menu berbeda.
-6. Admin dan publik berbagi pola navigasi yang sama. Perbedaan hanya pada isi.
+5. Di 1024px ke atas, navigasi publik berpindah ke navbar atas, statis, tanpa blur. Admin memakai sidebar kiri statis dari 768px ke atas (tablet sampai desktop), tanpa blur dan tanpa radius khusus. Struktur menu sama di semua bentuk, bukan menu berbeda.
+6. Di bawah 768px, admin dan publik sama-sama memakai kepala ringkas; perbedaan hanya pada isi (admin punya menu kontekstual, publik memakai nav bawah melayang). Nav bawah melayang hanya di sisi publik: form panjang admin butuh tombol simpan lengkat, bukan pil nav.
 
 Pengecualian yang sah:
 

@@ -318,12 +318,13 @@ sekarang, bukan saat M0.
 2. `FloatingNav.vue` memakai kelas global, bukan scoped style, karena
    fallback `@supports` dan `prefers-reduced-transparency` perlu satu
    sumber kebenaran di CSS.
-3. Nav melayang hanya di layout publik. Admin memakai sidebar statis di
-   1024px ke atas (pola sama dengan publik) dan kepala ringkas di
-   bawahnya: bendahara memakai desktop dengan form panjang, dan tombol
-   simpan lengkat di form transaksi lebih penting daripada nav bawah.
-   Halaman login berdiri sendiri di tengah, tanpa shell, karena belum
-   ada sesi untuk dinavigasi.
+3. Nav melayang hanya di layout publik. Publik memakai navbar atas di
+   1024px ke atas; admin memakai sidebar kiri statis dari 768px ke atas
+   (tablet sampai desktop) dan kepala ringkas di bawahnya: bendahara
+   memakai desktop dengan form panjang, dan tombol simpan lengkat di
+   form transaksi lebih penting daripada nav bawah. Halaman login
+   berdiri sendiri di tengah, tanpa shell, karena belum ada sesi untuk
+   dinavigasi.
 4. Ikon dari `AppIcon.vue` satu set monoline SVG; tidak ada pustaka ikon
    baru dan tidak ada emoji.
 5. Keluaran pengeluaran memakai tanda minus tipografis `−`, bukan hanya
