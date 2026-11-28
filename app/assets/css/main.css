@@ -103,15 +103,38 @@
   border-left-color: var(--color-line-strong);
 }
 
-/* Tautan aksi: garis bawah, bukan tombol kedua yang bersaing. */
+/* Tautan aksi: garis bawah, bukan tombol kedua yang bersaing. Dipakai
+   juga sebagai tombol teks di baris tabel dan daftar. */
 .km-link {
   color: var(--color-forest);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
+  cursor: pointer;
 }
 .km-link:hover {
   color: var(--color-forest-strong);
+}
+.km-link:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+/* Aksi baris: teks kecil tapi target sentuh tetap 44px (AGENTS 3.5.5). */
+.km-link-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Tombol penghapusan: clay, bukan gaya utama yang identik dengan aksi positif. */
+.km-btn-danger {
+  background: var(--color-clay);
+  color: var(--color-surface);
+}
+.km-btn-danger:hover:not(:disabled) {
+  background: #773125;
 }
 
 /* Tombol utama dan sekunder: state lengkap, tinggi sentuh 44px. */
@@ -215,6 +238,11 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   align-items: stretch;
+}
+.km-floating-nav[data-items="5"] {
+  grid-template-columns: repeat(5, 1fr);
+}
+.km-floating-nav {
   background: var(--nav-surface);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
@@ -278,8 +306,17 @@
   flex: none;
 }
 
+/* Publik: nav melayang hanya di bawah 1024px; di atasnya navbar atas. */
 @media (min-width: 1024px) {
   .km-floating-nav {
+    display: none;
+  }
+}
+
+/* Admin: sidebar dari 768px, jadi nav melayang admin hanya di bawahnya.
+   Kelas ini hanya dipakai komponen dengan varian admin. */
+@media (min-width: 768px) {
+  .km-floating-nav-admin {
     display: none;
   }
 }

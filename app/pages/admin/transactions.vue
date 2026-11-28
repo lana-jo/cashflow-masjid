@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Halaman transaksi admin: daftar dan form input cepat.
-// Bendahara sering memasukkan 20 transaksi sekali duduk (SPEC §5.1), jadi
-// tombol "Simpan dan tambah lagi" mempertahankan pilihan dana dan kategori.
-// Form tetap satu kolom di HP dan tombol simpan lengkat saat menggulir.
+// Halaman transaksi admin: semua tambah/ubah/hapus/transfer lewat modal,
+// daftar tetap sebagai konteks di belakangnya. Bendahara sering memasukkan
+// 20 transaksi sekali duduk (SPEC §5.1), jadi "Simpan dan tambah lagi"
+// membuka modal baru dengan dana dan kategori tetap terpilih.
 import { formatIDR } from '~~/shared/money'
 definePageMeta({ layout: 'admin' })
 
@@ -26,6 +26,19 @@ const { data: catalog } = await useFetch<CatalogResponse>('/api/admin/funds')
 const funds = computed(() => catalog.value?.funds ?? [])
 const categories = computed(() => catalog.value?.categories ?? [])
 
+const saving = ref(false)
+const feedback = ref('')
+const feedbackTone = ref<'ok' | 'error'>('ok')
+
+function setFeedback(tone: 'ok' | 'error', message: string) {
+  feedbackTone.value = tone
+  feedback.value = message
+}
+
+// ---- Modal tambah ----
+
+const addModalOpen = ref(false)
+
 const form = reactive({
   type: 'income' as 'income' | 'expense' | 'opening',
   fundId: '',
@@ -35,10 +48,6 @@ const form = reactive({
   description: '',
   status: 'draft' as 'draft' | 'published'
 })
-
-const saving = ref(false)
-const feedback = ref('')
-const feedbackTone = ref<'ok' | 'error'>('ok')
 
 const categoriesForForm = computed(() =>
   categories.value.filter((category) => {
@@ -74,6 +83,12 @@ onMounted(() => {
   }
 })
 
+function openAdd() {
+  form.amount = ''
+  form.description = ''
+  addModalOpen.value = true
+}
+
 async function save(again: boolean) {
   saving.value = true
   feedback.value = ''
@@ -91,17 +106,18 @@ async function save(again: boolean) {
       }
     })
 
-    feedbackTone.value = 'ok'
-    feedback.value = 'Transaksi tersimpan'
-    form.amount = ''
-    form.description = ''
-    if (!again) {
-      await refresh()
+    setFeedback('ok', 'Transaksi tersimpan')
+    if (again) {
+      // Modal baru, isian nominal dan keterangan kosong; dana, kategori,
+      // jenis, dan tanggal tetap untuk input beruntun.
+      form.amount = ''
+      form.description = ''
+    } else {
+      addModalOpen.value = false
     }
+    await refresh()
   } catch (error) {
-    feedbackTone.value = 'error'
-    const message = error instanceof Error ? error.message : 'Gagal menyimpan'
-    feedback.value = `Gagal menyimpan: ${message}`
+    setFeedback('error', `Gagal menyimpan: ${error instanceof Error ? error.message : 'tidak diketahui'}`)
   } finally {
     saving.value = false
   }
@@ -135,6 +151,140 @@ const typeLabel: Record<string, string> = {
 function isOutflow(type: string): boolean {
   return type === 'expense' || type === 'transfer_out'
 }
+
+type RowModal =
+  | { mode: 'closed' }
+  | { mode: 'edit', row: TransactionRow }
+  | { mode: 'delete', row: TransactionRow }
+  | { mode: 'transfer' }
+
+const rowModal = ref<RowModal>({ mode: 'closed' })
+const rowSaving = ref(false)
+
+const editForm = reactive({
+  amount: '',
+  occurredOn: '',
+  description: ''
+})
+
+function openEdit(row: TransactionRow) {
+  // Nominal ditampilkan apa adanya (sudah diformat BigInt); form mengirim
+  // kembali string yang diparse server lewat parseAmount.
+  editForm.amount = row.amount
+  editForm.occurredOn = row.occurred_on
+  editForm.description = row.description
+  rowModal.value = { mode: 'edit', row }
+}
+
+function openDelete(row: TransactionRow) {
+  rowModal.value = { mode: 'delete', row }
+}
+
+function openTransfer() {
+  rowModal.value = { mode: 'transfer' }
+}
+
+const transferForm = reactive({
+  fromFundId: '',
+  toFundId: '',
+  amount: '',
+  occurredOn: new Date().toISOString().slice(0, 10),
+  description: ''
+})
+
+watch(() => transferForm.fromFundId, (value) => {
+  if (transferForm.toFundId === value) {
+    transferForm.toFundId = funds.value.find((fund) => fund.id !== value)?.id ?? ''
+  }
+})
+
+async function submitEdit(row: TransactionRow) {
+  rowSaving.value = true
+  feedback.value = ''
+  try {
+    await $fetch(`/api/admin/transactions/${row.id}`, {
+      method: 'PATCH',
+      body: {
+        amount: editForm.amount,
+        occurredOn: editForm.occurredOn,
+        description: editForm.description
+      }
+    })
+    rowModal.value = { mode: 'closed' }
+    setFeedback('ok', 'Transaksi diubah')
+    await refresh()
+  } catch (err) {
+    setFeedback('error', `Gagal mengubah: ${err instanceof Error ? err.message : 'tidak diketahui'}`)
+  } finally {
+    rowSaving.value = false
+  }
+}
+
+async function publishRow(row: TransactionRow) {
+  if (rowSaving.value) return
+  rowSaving.value = true
+  feedback.value = ''
+  try {
+    await $fetch(`/api/admin/transactions/${row.id}`, {
+      method: 'PATCH',
+      body: { status: 'published' }
+    })
+    setFeedback('ok', 'Transaksi diterbitkan')
+    await refresh()
+  } catch (err) {
+    setFeedback('error', `Gagal menerbitkan: ${err instanceof Error ? err.message : 'tidak diketahui'}`)
+  } finally {
+    rowSaving.value = false
+  }
+}
+
+async function deleteRow(row: TransactionRow) {
+  rowSaving.value = true
+  feedback.value = ''
+  try {
+    await $fetch(`/api/admin/transactions/${row.id}`, { method: 'DELETE' })
+    rowModal.value = { mode: 'closed' }
+    setFeedback('ok', 'Transaksi dihapus (soft delete, riwayat audit tetap ada)')
+    await refresh()
+  } catch (err) {
+    setFeedback('error', `Gagal menghapus: ${err instanceof Error ? err.message : 'tidak diketahui'}`)
+  } finally {
+    rowSaving.value = false
+  }
+}
+
+async function submitTransfer() {
+  rowSaving.value = true
+  feedback.value = ''
+  try {
+    await $fetch('/api/admin/transfer', {
+      method: 'POST',
+      body: {
+        fromFundId: transferForm.fromFundId,
+        toFundId: transferForm.toFundId,
+        amount: transferForm.amount,
+        occurredOn: transferForm.occurredOn,
+        description: transferForm.description
+      }
+    })
+    rowModal.value = { mode: 'closed' }
+    setFeedback('ok', 'Transfer tercatat di dua dana')
+    await refresh()
+  } catch (err) {
+    setFeedback('error', `Transfer gagal: ${err instanceof Error ? err.message : 'tidak diketahui'}`)
+  } finally {
+    rowSaving.value = false
+  }
+}
+
+const rowModalTitle = computed(() => {
+  switch (rowModal.value.mode) {
+    case 'edit': return 'Ubah transaksi'
+    case 'delete': return 'Hapus transaksi'
+    case 'transfer': return 'Transfer antar dana'
+    default: return ''
+  }
+})
 </script>
 
 <template>
@@ -148,133 +298,30 @@ function isOutflow(type: string): boolean {
       Transaksi
     </h1>
 
-    <form
-      class="flex flex-col gap-4"
-      @submit.prevent="save(false)"
-    >
-      <h2 class="km-eyebrow">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <button
+        type="button"
+        class="km-btn km-btn-primary"
+        @click="openAdd"
+      >
         Tambah transaksi
-      </h2>
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        <label class="km-field">
-          <span class="km-label">Jenis</span>
-          <select
-            v-model="form.type"
-            class="km-input"
-          >
-            <option value="income">
-              Pemasukan
-            </option>
-            <option value="expense">
-              Pengeluaran
-            </option>
-            <option value="opening">
-              Saldo awal
-            </option>
-          </select>
-        </label>
-
-        <label class="km-field">
-          <span class="km-label">Dana</span>
-          <select
-            v-model="form.fundId"
-            required
-            class="km-input"
-          >
-            <option
-              v-for="fund in funds"
-              :key="fund.id"
-              :value="fund.id"
-            >
-              {{ fund.name }}
-            </option>
-          </select>
-        </label>
-
-        <label class="km-field">
-          <span class="km-label">Kategori</span>
-          <select
-            v-model="form.categoryId"
-            required
-            class="km-input"
-          >
-            <option
-              v-for="category in categoriesForForm"
-              :key="category.id"
-              :value="category.id"
-            >
-              {{ category.name }}
-            </option>
-          </select>
-        </label>
-
-        <label class="km-field">
-          <span class="km-label">Tanggal</span>
-          <input
-            v-model="form.occurredOn"
-            type="date"
-            required
-            class="km-input"
-          >
-        </label>
-
-        <label class="km-field sm:col-span-2">
-          <span class="km-label">Nominal</span>
-          <input
-            v-model="form.amount"
-            inputmode="numeric"
-            placeholder="50000, 50.000, atau 50rb"
-            required
-            class="km-input"
-          >
-        </label>
-
-        <label class="km-field sm:col-span-2">
-          <span class="km-label">
-            Keterangan{{ form.type === 'expense' || form.type === 'opening' ? ' (wajib)' : '' }}
-          </span>
-          <input
-            v-model="form.description"
-            type="text"
-            maxlength="500"
-            class="km-input"
-          >
-        </label>
-      </div>
-
-      <p
-        v-if="feedback"
-        :class="feedbackTone === 'ok' ? 'text-forest' : 'text-clay'"
-        role="status"
+      </button>
+      <button
+        type="button"
+        class="km-btn km-btn-secondary"
+        @click="openTransfer"
       >
-        {{ feedback }}
-      </p>
+        Transfer
+      </button>
+    </div>
 
-      <!-- Tombol simpan lengkat: bentahara menggulir daftar sambil
-           menghitung uang, tombol tidak boleh hilang dari layar. -->
-      <div
-        class="sticky bottom-0 -mx-4 border-t border-line bg-surface px-4 py-3 sm:-mx-5 sm:px-5"
-      >
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="submit"
-            :disabled="saving || !form.fundId || !form.categoryId"
-            class="km-btn km-btn-primary flex-1"
-          >
-            {{ saving ? 'Menyimpan...' : 'Simpan transaksi' }}
-          </button>
-          <button
-            type="button"
-            :disabled="saving || !form.fundId || !form.categoryId"
-            class="km-btn km-btn-secondary sm:flex-none"
-            @click="save(true)"
-          >
-            Simpan dan tambah lagi
-          </button>
-        </div>
-      </div>
-    </form>
+    <p
+      v-if="feedback"
+      :class="feedbackTone === 'ok' ? 'text-forest' : 'text-clay'"
+      role="status"
+    >
+      {{ feedback }}
+    </p>
 
     <div class="km-rule pt-5">
       <h2 class="km-eyebrow">
@@ -303,6 +350,31 @@ function isOutflow(type: string): boolean {
           <p class="mt-1 text-xs text-stone">
             {{ row.fund?.name ?? '-' }} / {{ row.category?.name ?? '-' }} · {{ row.occurred_on }} · {{ row.status }}
           </p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="km-link km-link-action text-xs"
+              @click="openEdit(row)"
+            >
+              Ubah
+            </button>
+            <button
+              v-if="row.status === 'draft'"
+              type="button"
+              :disabled="rowSaving"
+              class="km-link km-link-action text-xs"
+              @click="publishRow(row)"
+            >
+              Terbitkan
+            </button>
+            <button
+              type="button"
+              class="km-link km-link-action text-xs text-clay"
+              @click="openDelete(row)"
+            >
+              Hapus
+            </button>
+          </div>
         </li>
         <li
           v-if="rows.length === 0"
@@ -323,7 +395,8 @@ function isOutflow(type: string): boolean {
             <th scope="col" class="py-2 pr-4 font-medium">Kategori</th>
             <th scope="col" class="py-2 pr-4 font-medium">Keterangan</th>
             <th scope="col" class="py-2 pr-4 font-medium">Status</th>
-            <th scope="col" class="py-2 text-right font-medium">Nominal</th>
+            <th scope="col" class="py-2 pr-4 text-right font-medium">Nominal</th>
+            <th scope="col" class="py-2 font-medium">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -338,14 +411,340 @@ function isOutflow(type: string): boolean {
             <td class="py-2.5 pr-4">{{ row.description || '-' }}</td>
             <td class="py-2.5 pr-4">{{ row.status }}</td>
             <td
-              class="tnum py-2.5 text-right"
+              class="tnum py-2.5 pr-4 text-right"
               :class="isOutflow(row.type) ? 'text-clay' : 'text-ink'"
             >
               {{ displayAmount(row) }}
+            </td>
+            <td class="py-2.5">
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="km-link km-link-action text-xs"
+                  @click="openEdit(row)"
+                >
+                  Ubah
+                </button>
+                <button
+                  v-if="row.status === 'draft'"
+                  type="button"
+                  :disabled="rowSaving"
+                  class="km-link km-link-action text-xs"
+                  @click="publishRow(row)"
+                >
+                  Terbitkan
+                </button>
+                <button
+                  type="button"
+                  class="km-link km-link-action text-xs text-clay"
+                  @click="openDelete(row)"
+                >
+                  Hapus
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <KmModal
+      :open="rowModal.mode !== 'closed'"
+      :title="rowModalTitle"
+      @close="rowModal = { mode: 'closed' }"
+    >
+      <!-- Ubah transaksi -->
+      <form
+        v-if="rowModal.mode === 'edit'"
+        class="flex flex-col gap-4"
+        @submit.prevent="submitEdit(rowModal.row)"
+      >
+        <p class="text-sm text-ink-muted">
+          {{ typeLabel[rowModal.row.type] ?? rowModal.row.type }} · {{ rowModal.row.fund?.name }} / {{ rowModal.row.category?.name }}
+        </p>
+
+        <label class="km-field">
+          <span class="km-label">Nominal</span>
+          <input
+            v-model="editForm.amount"
+            inputmode="numeric"
+            required
+            class="km-input"
+          >
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Tanggal</span>
+          <input
+            v-model="editForm.occurredOn"
+            type="date"
+            required
+            class="km-input"
+          >
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Keterangan</span>
+          <input
+            v-model="editForm.description"
+            type="text"
+            maxlength="500"
+            class="km-input"
+          >
+        </label>
+
+        <button
+          type="submit"
+          :disabled="rowSaving"
+          class="km-btn km-btn-primary"
+        >
+          {{ rowSaving ? 'Menyimpan...' : 'Simpan perubahan' }}
+        </button>
+      </form>
+
+      <!-- Hapus transaksi: konfirmasi di modal, bukan confirm() browser -->
+      <div
+        v-else-if="rowModal.mode === 'delete'"
+        class="flex flex-col gap-4"
+      >
+        <p>
+          Hapus transaksi
+          <span class="tnum font-semibold">{{ displayAmount(rowModal.row) }}</span>
+          {{ rowModal.row.description ? `"${rowModal.row.description}"` : '' }}?
+        </p>
+        <p class="text-sm text-ink-muted">
+          Transaksi ditandai terhapus, bukan dihilangkan. Riwayat audit tetap ada. Periode yang sudah ditutup menolak penghapusan.
+        </p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            :disabled="rowSaving"
+            class="km-btn km-btn-danger"
+            @click="deleteRow(rowModal.row)"
+          >
+            {{ rowSaving ? 'Menghapus...' : 'Hapus' }}
+          </button>
+          <button
+            type="button"
+            class="km-btn km-btn-secondary"
+            @click="rowModal = { mode: 'closed' }"
+          >
+            Batal
+          </button>
+        </div>
+      </div>
+
+      <!-- Transfer antar dana -->
+      <form
+        v-else-if="rowModal.mode === 'transfer'"
+        class="flex flex-col gap-4"
+        @submit.prevent="submitTransfer"
+      >
+        <p class="text-sm text-ink-muted">
+          Tercatat sebagai dua baris: keluar dari dana asal, masuk ke dana tujuan, nominal sama.
+        </p>
+
+        <label class="km-field">
+          <span class="km-label">Dari dana</span>
+          <select
+            v-model="transferForm.fromFundId"
+            required
+            class="km-input"
+          >
+            <option
+              v-for="fund in funds"
+              :key="fund.id"
+              :value="fund.id"
+            >
+              {{ fund.name }}
+            </option>
+          </select>
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Ke dana</span>
+          <select
+            v-model="transferForm.toFundId"
+            required
+            class="km-input"
+          >
+            <option
+              v-for="fund in funds.filter((f) => f.id !== transferForm.fromFundId)"
+              :key="fund.id"
+              :value="fund.id"
+            >
+              {{ fund.name }}
+            </option>
+          </select>
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Nominal</span>
+          <input
+            v-model="transferForm.amount"
+            inputmode="numeric"
+            placeholder="50000, 50.000, atau 50rb"
+            required
+            class="km-input"
+          >
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Tanggal</span>
+          <input
+            v-model="transferForm.occurredOn"
+            type="date"
+            required
+            class="km-input"
+          >
+        </label>
+
+        <label class="km-field">
+          <span class="km-label">Keterangan</span>
+          <input
+            v-model="transferForm.description"
+            type="text"
+            maxlength="500"
+            required
+            class="km-input"
+          >
+        </label>
+
+        <button
+          type="submit"
+          :disabled="rowSaving || !transferForm.fromFundId || !transferForm.toFundId || transferForm.fromFundId === transferForm.toFundId"
+          class="km-btn km-btn-primary"
+        >
+          {{ rowSaving ? 'Menyimpan...' : 'Catat transfer' }}
+        </button>
+      </form>
+    </KmModal>
+
+    <!-- Tambah transaksi: modal terpisah dari modal aksi baris supaya
+         "Simpan dan tambah lagi" bisa membukanya kembali dengan isian
+         dana/kategori tetap terpilih. -->
+    <KmModal
+      :open="addModalOpen"
+      title="Tambah transaksi"
+      @close="addModalOpen = false"
+    >
+      <form
+        class="flex flex-col gap-4"
+        @submit.prevent="save(false)"
+      >
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="km-field">
+            <span class="km-label">Jenis</span>
+            <select
+              v-model="form.type"
+              class="km-input"
+            >
+              <option value="income">
+                Pemasukan
+              </option>
+              <option value="expense">
+                Pengeluaran
+              </option>
+              <option value="opening">
+                Saldo awal
+              </option>
+            </select>
+          </label>
+
+          <label class="km-field">
+            <span class="km-label">Dana</span>
+            <select
+              v-model="form.fundId"
+              required
+              class="km-input"
+            >
+              <option
+                v-for="fund in funds"
+                :key="fund.id"
+                :value="fund.id"
+              >
+                {{ fund.name }}
+              </option>
+            </select>
+          </label>
+
+          <label class="km-field">
+            <span class="km-label">Kategori</span>
+            <select
+              v-model="form.categoryId"
+              required
+              class="km-input"
+            >
+              <option
+                v-for="category in categoriesForForm"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.name }}
+              </option>
+            </select>
+          </label>
+
+          <label class="km-field">
+            <span class="km-label">Tanggal</span>
+            <input
+              v-model="form.occurredOn"
+              type="date"
+              required
+              class="km-input"
+            >
+          </label>
+
+          <label class="km-field sm:col-span-2">
+            <span class="km-label">Nominal</span>
+            <input
+              v-model="form.amount"
+              inputmode="numeric"
+              placeholder="50000, 50.000, atau 50rb"
+              required
+              class="km-input"
+            >
+          </label>
+
+          <label class="km-field sm:col-span-2">
+            <span class="km-label">
+              Keterangan{{ form.type === 'expense' || form.type === 'opening' ? ' (wajib)' : '' }}
+            </span>
+            <input
+              v-model="form.description"
+              type="text"
+              maxlength="500"
+              class="km-input"
+            >
+          </label>
+        </div>
+
+        <p
+          v-if="feedback"
+          :class="feedbackTone === 'ok' ? 'text-forest' : 'text-clay'"
+          role="status"
+        >
+          {{ feedback }}
+        </p>
+
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="submit"
+            :disabled="saving || !form.fundId || !form.categoryId"
+            class="km-btn km-btn-primary flex-1"
+          >
+            {{ saving ? 'Menyimpan...' : 'Simpan transaksi' }}
+          </button>
+          <button
+            type="button"
+            :disabled="saving || !form.fundId || !form.categoryId"
+            class="km-btn km-btn-secondary sm:flex-none"
+            @click="save(true)"
+          >
+            Simpan dan tambah lagi
+          </button>
+        </div>
+      </form>
+    </KmModal>
   </section>
 </template>
