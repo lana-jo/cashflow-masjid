@@ -93,7 +93,12 @@ async function save() {
 
 <template>
   <section class="flex flex-col gap-6">
-    <h1 class="font-serif text-3xl">
+    <h1 class="flex items-center gap-3 font-serif text-3xl">
+      <AppIcon
+        name="settings"
+        :size="28"
+        class="text-forest"
+      />
       Pengaturan
     </h1>
 

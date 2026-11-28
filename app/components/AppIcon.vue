@@ -2,7 +2,7 @@
 // Satu set ikon monoline, stroke 1,5-1,7px, warna currentColor
 // (DESIGN.md §7 butir 2). Tidak ada emoji dan tidak ada dua set ikon
 // bercampur: nama yang tidak dikenal tidak menggambar apa pun.
-type IconName = 'home' | 'report' | 'ledger' | 'donate' | 'settings' | 'periods' | 'funds' | 'export' | 'logout'
+type IconName = 'home' | 'report' | 'ledger' | 'donate' | 'settings' | 'periods' | 'funds' | 'export' | 'logout' | 'chevron-down'
 
 defineProps<{
   name: IconName
@@ -71,6 +71,9 @@ defineProps<{
       <path d="M14 4H5v16h9" />
       <path d="M12 12h9" />
       <path d="M18 9l3 3-3 3" />
+    </template>
+    <template v-else-if="name === 'chevron-down'">
+      <path d="M6 9l6 6 6-6" />
     </template>
   </svg>
 </template>

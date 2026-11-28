@@ -136,7 +136,12 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
 <template>
   <section class="flex flex-col gap-8">
-    <h1 class="font-serif text-3xl">
+    <h1 class="flex items-center gap-3 font-serif text-3xl">
+      <AppIcon
+        name="funds"
+        :size="28"
+        class="text-forest"
+      />
       Dana dan Kategori
     </h1>
 

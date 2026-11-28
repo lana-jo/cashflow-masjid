@@ -139,7 +139,12 @@ function isOutflow(type: string): boolean {
 
 <template>
   <section class="flex flex-col gap-8">
-    <h1 class="font-serif text-3xl">
+    <h1 class="flex items-center gap-3 font-serif text-3xl">
+      <AppIcon
+        name="ledger"
+        :size="28"
+        class="text-forest"
+      />
       Transaksi
     </h1>
 
