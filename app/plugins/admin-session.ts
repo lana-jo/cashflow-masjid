@@ -1,27 +1,25 @@
-// Interceptor sesi admin: bila API admin balas 401, coba perpanjang
-// sesi dari refresh cookie lalu ulangi request sekali. Tanpa ini sesi
-// putus tiap jam di tengah kerja bendahara meski refresh cookie masih
-// berlaku. Refresh yang gagal dibiarkan 401 naik ke pemanggil.
+// Perpanjang sesi admin secara periodik. Access token Supabase berlaku
+// satu jam; tanpa ini sesi putus di tengah kerja bendahara meski
+// refresh cookie masih berlaku tujuh hari. Timer hanya hidup di halaman
+// admin dan berhenti saat pengguna meninggalkannya. Refresh gagal tidak
+// dipaksa: guard server tetap yang memutus.
 export default defineNuxtPlugin(() => {
-  const $customFetch = $fetch.create({
-    onResponseError({ request, response, options }) {
-      const url = typeof request === 'string' ? request : request.url
-      const isAdminApi = typeof url === 'string' && url.startsWith('/api/admin/')
-      if (response.status === 401 && isAdminApi && !options.retry) {
-        return $fetch('/api/auth/refresh', { method: 'POST' })
-          .then(() => {
-            options.retry = 1
-          })
-          .catch(() => {
-            // refresh gagal: biarkan 401 asli sampai ke pemanggil
-          })
-      }
-    }
-  })
+  const route = useRoute()
+  let timer: ReturnType<typeof setInterval> | undefined
 
-  return {
-    provide: {
-      adminFetch: $customFetch
+  function sync() {
+    const onAdmin = route.path.startsWith('/admin')
+    if (onAdmin && !timer) {
+      // 50 menit: sebelum access token 1 jam habis.
+      timer = setInterval(() => {
+        $fetch('/api/auth/refresh', { method: 'POST' }).catch(() => {})
+      }, 50 * 60 * 1000)
+    }
+    else if (!onAdmin && timer) {
+      clearInterval(timer)
+      timer = undefined
     }
   }
+
+  watch(() => route.path, sync, { immediate: true })
 })
