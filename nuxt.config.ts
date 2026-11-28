@@ -11,7 +11,8 @@ export default defineNuxtConfig({
     gsheetAllowedHost: 'docs.google.com',
     public: {
       supabaseUrl: '',
-      supabaseAnonKey: ''
+      supabaseAnonKey: '',
+      siteUrl: 'http://localhost:3000'
     }
   },
 

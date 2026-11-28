@@ -1,0 +1,41 @@
+import { z } from 'zod'
+import { createError, defineEventHandler, readValidatedBody } from 'h3'
+import { setAdminSessionCookies } from '~~/server/utils/session'
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1)
+})
+
+export default defineEventHandler(async (event) => {
+  const body = await readValidatedBody(event, loginSchema.parse)
+
+  const client = useSupabaseClient()
+  const { data, error } = await client.auth.signInWithPassword({
+    email: body.email,
+    password: body.password
+  })
+
+  if (error || !data.session) {
+    // Pesan sengaja tidak spesifik: memberi tahu "email salah" atau
+    // "password salah" membantu siapa pun yang menebak.
+    throw createError({ statusCode: 401, statusMessage: 'Email atau kata sandi salah' })
+  }
+
+  // Verifikasi profil admin sebelum sesi diberikan. Akun tanpa profil
+  // admin aktif tidak boleh bisa masuk, walau kredensialnya benar.
+  const admin = useAdminClient()
+  const { data: profile, error: profileError } = await admin
+    .from('profiles')
+    .select('role, is_active')
+    .eq('id', data.user.id)
+    .single()
+
+  if (profileError || !profile || profile.role !== 'admin' || !profile.is_active) {
+    throw createError({ statusCode: 403, statusMessage: 'Akun ini bukan admin' })
+  }
+
+  setAdminSessionCookies(event, data.session.access_token, data.session.refresh_token)
+
+  return { ok: true }
+})

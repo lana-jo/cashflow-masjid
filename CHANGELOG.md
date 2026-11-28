@@ -8,7 +8,62 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.8.0.
+Belum ada perubahan setelah 0.9.0.
+
+---
+
+## [0.9.0] - 2026-11-28
+
+Milestone **M2: auth admin**. Login, guard server, dan shell admin.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `server/utils/supabase.ts` | klien anon dan klien service role, dengan 503 bila env kosong |
+| `server/utils/session.ts` | cookie httpOnly sesi dan refresh |
+| `server/middleware/admin-guard.ts` | 401/403 sebelum menyentuh service role, cek origin untuk mutasi |
+| `server/api/auth/login.post.ts` | login email + sandi, zod, tolak akun bukan admin |
+| `server/api/auth/logout.post.ts` | hapus cookie |
+| `server/api/admin/me.get.ts` | ringkasan sesi untuk shell admin |
+| `app/pages/admin/login.vue` | form login, mobile first, target sentuh 44px |
+| `app/layouts/admin.vue` | shell admin dengan keluar dan status sesi |
+| `app/pages/admin/index.vue` | dasbor kosong, isi di M3 |
+| `tests/server/admin-guard.test.ts` | 7 uji logika origin dan jalur admin |
+
+### Perilaku guard yang diverifikasi di server dev dan build produksi
+
+| Permintaan | Hasil |
+| --- | --- |
+| GET `/api/admin/me` tanpa cookie | 401 "Belum masuk" |
+| POST dengan `Origin: http://evil.example` | 403 "Origin tidak dikenal" |
+| Cookie `admin_session` palsu | 503 (env Supabase kosong; bukan 500 yang tidak jelas) |
+| POST `/api/auth/login` body kosong | 400 dari zod |
+| GET `/admin/login` | 200, form tampil |
+| `/` dan `/en` | 200, halaman publik tidak terpengaruh |
+
+### Diperbaiki
+
+1. **Aturan `no-restricted-imports` menembak dirinya sendiri.** Pola `~~/server/**` memblokir semua impor, termasuk dari `server/api/auth/*` yang memang sah. Aturan kini dibatasi `files: ['app/**']`, sehingga hanya kode di `app/` yang dilarang mengimpor modul server.
+2. **Impor `~/server/...` diarahkan ke `app/server/`.** Nuxt memetakan `~/` ke `app/`, sehingga modul tidak ditemukan dan server dev gagal dibangun. Diganti ke `~~/` (root proyek).
+3. **Env Supabase kosong menghasilkan 500 tanpa pesan.** Klien sekarang melempar 503 yang menyebut variabel mana yang kosong, supaya yang memasang tahu apa yang kurang.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 64 lulus (11 uang, 18 aturan bisnis, 8 tutup buku, 12 audit dan view, 8 mustahik, 7 guard) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 11 detik |
+| `grep -r "service_role" .output/public/` | kosong |
+| `nuxt preview` | 401 di `/api/admin/me`, 200 di `/admin/login`, `/` dan `/en` tetap 200 |
+
+### Belum diverifikasi
+
+1. **Login end-to-end belum pernah jalan**, karena butuh proyek Supabase dengan akun admin. Verifikasi `getUser` dan pembacaan profil hanya bisa setelah itu.
+2. **Refresh token belum dipakai.** Cookie refresh tersimpan tapi belum ada pembaruan sesi otomatis; sesi kedaluwarsa setelah satu jam.
+3. **Uji guard lewat unit test hanya menyalin logika keputusannya.** Middleware aslinya diuji manual lewat curl di dev dan preview, bukan di Vitest.
 
 ---
 
@@ -549,5 +604,6 @@ Belum ada. Tidak ada kode, tidak ada API, tidak ada skema yang terpasang.
 | 0.6.0 | M1: skema migrasi 01–13, uji B1–B9 |
 | 0.7.0 | M1 lanjutan: impor, audit, view publik |
 | 0.8.0 | M1 selesai: mustahik, penyaluran zakat |
-| 0.9.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
+| 0.9.0 | M2: auth admin dan shell admin |
+| 1.0.0 | M3–M4: CRUD transaksi, tutup buku, laporan publik ID/EN |
 | 1.0.0 | M6: hardening, uji RLS lengkap, backup teruji, serah terima |
