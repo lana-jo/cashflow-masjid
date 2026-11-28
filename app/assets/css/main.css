@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Token desain dari design-system/keuangan-masjid.md.
+   Semua warna, spacing, radius, dan font di aplikasi wajib memakai token ini. */
+@theme {
+  --color-paper: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-ink: #1A1815;
+  --color-ink-muted: #5C574E;
+  --color-forest: #1E4B3C;
+  --color-forest-strong: #14352A;
+  --color-brass: #8A6220;
+  --color-clay: #8C3A2B;
+  --color-sage: #6E8B7B;
+  --color-stone: #7A7267;
+  --color-line: #D9D3C7;
+  --color-line-strong: #B9B1A2;
+
+  --font-sans: "Public Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 24px;
+  --spacing-6: 32px;
+  --spacing-7: 48px;
+  --spacing-8: 64px;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+}
+
+/* Navigasi bawah melayang: satu-satunya elemen yang sah memakai blur dan radius-lg. */
+:root {
+  --nav-surface: rgba(255, 255, 255, 0.92);
+  --nav-surface-solid: #FFFFFF;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  /* Angka uang selalu rata kolom. */
+  .tnum,
+  table,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+}

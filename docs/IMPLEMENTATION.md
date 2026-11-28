@@ -79,23 +79,35 @@ Batas 3 foto per transaksi. Dengan 200 transaksi/bulan, setahun = 2.400 foto = 3
 
 ## 2. Bootstrap proyek
 
+**Prasyarat yang tidak boleh dilewat**: direktori proyek ini berada di mount NTFS dengan opsi `noexec`, sehingga biner di `node_modules/.bin` dan modul `.node` tidak bisa dieksekusi. Tanpa langkah berikut, `pnpm install` gagal di `postinstall` (`nuxt: Permission denied`) lalu di `rolldown` (`Cannot find native binding`). Latar dan alasan lengkap ada di [DECISIONS.md](./DECISIONS.md) D18.
+
 ```bash
 cd /run/media/mrj/DATA/PROJECT/WEB/FRAMEWORK/NUXTJS/keuangan-masjid
 
-pnpm dlx nuxi@latest init . --package-manager pnpm --git-init false
-pnpm add @nuxt/ui @nuxtjs/i18n @supabase/supabase-js zod
-pnpm add -D supabase vitest @playwright/test vue-tsc @types/node
-pnpm dlx supabase init
+# 1. node_modules di ext4, symlink dari direktori proyek
+mkdir -p /home/mrj/.local/share/keuangan-masjid/node_modules
+ln -sfn /home/mrj/.local/share/keuangan-masjid/node_modules node_modules
+
+# 2. store pnpm juga di ext4 (tertulis di pnpm-workspace.yaml)
+# 3. baru pasang dependensi
+pnpm install
 ```
 
-`--git-init false` karena direktori ini belum repo dan kamu belum memutuskan. `supabase init` membuat folder `supabase/` dengan `config.toml`.
+`pnpm-workspace.yaml` memuat `onlyBuiltDependencies: [esbuild, vue-demi]`. Tanpa itu pnpm 12 berhenti dengan `ERR_PNPM_IGNORED_BUILDS`.
+
+Bila `node_modules` terhapus, `rm -rf node_modules` menghapus symlink dan bukan isinya di ext4, jadi ulangi langkah 1 sebelum `pnpm install`.
+
+`nuxi init` tidak dipakai karena menolak direktori tidak kosong dan `--force` berisiko menimpa dokumen. Berkas scaffold ditulis manual: `package.json`, `nuxt.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `app/`, `i18n/locales/`.
+
+`supabase init` membuat folder `supabase/` dengan `config.toml`.
+
 
 ### 2.1 `nuxt.config.ts` awal
 
 ```ts
 export default defineNuxtConfig({
-  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
-  future: { compatibilityVersion: 4 },
+  modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxt/eslint'],
+  css: ['~/assets/css/main.css'],
   runtimeConfig: {
     supabaseServiceRoleKey: '',
     cronSecret: '',
@@ -117,7 +129,10 @@ export default defineNuxtConfig({
 })
 ```
 
-`preset` dibiarkan `undefined` di Vercel karena Vercel mendeteksi sendiri.
+Nuxt 4 memakai direktori `app/` sebagai sumber aplikasi, sehingga `compatibilityVersion: 4` tidak perlu ditulis lagi. `preset` dibiarkan `undefined` di Vercel karena Vercel mendeteksi sendiri.
+
+Token desain dari [design-system](../design-system/keuangan-masjid.md) masuk `app/assets/css/main.css` sebagai blok `@theme` Tailwind 4, bukan nilai literal di komponen. Tiga hal yang wajib ada di sana: 12 token warna, tiga keluarga font, dan `font-variant-numeric: tabular-nums` untuk elemen angka.
+
 
 ---
 
@@ -383,6 +398,25 @@ Uji RLS adalah yang paling penting dan paling sering dilewatkan. Tanpa itu, "ama
 | # | Milestone | Definisi selesai | Estimasi |
 | --- | --- | --- | --- |
 | M0 | Bootstrap | `pnpm dev` jalan, halaman kosong, CI hijau | 0,5 jam |
+
+**Status M0 pada 2026-11-28: selesai.** Bukti keluaran nyata:
+
+| Perintah | Hasil |
+| --- | --- |
+| `pnpm install` | selesai, 838 paket, `nuxt prepare` lolos |
+| `pnpm exec vue-tsc --build --force` | exit 0, tanpa keluaran |
+| `pnpm lint` | exit 0, tanpa temuan |
+| `pnpm build` | sukses, klien 719,60 kB (205,85 kB gzip), total 18,3 detik |
+| `curl /` dan `curl /en` | 200 keduanya, memuat "Laporan Keuangan" dan "Financial Report" |
+| `grep -r "service_role" .output/public/` | kosong |
+| Token desain di CSS bundle | `--color-forest: #1e4b3c` dan `--color-paper` hadir, `tabular-nums` hadir |
+
+Penyimpangan dari rencana awal tercatat sebagai D18 (`node_modules` di ext4) dan D19 (TypeScript 5.9.3).
+
+Sisa milestone:
+
+| # | Milestone | Definisi selesai | Estimasi |
+| --- | --- | --- | --- |
 | M1 | Skema 01–09 | migrasi 01–09 terpasang, uji B1–B6 lulus | 3 jam |
 | M2 | Auth + admin shell | login jalan, guard menolak anon, layout admin | 1,5 jam |
 | M3 | CRUD transaksi + upload | input, edit, transfer, lampiran + blur | 3 jam |

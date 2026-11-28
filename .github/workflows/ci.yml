@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Types hasil generate Nuxt dibutuhkan vue-tsc dan eslint.
+      - name: Prepare Nuxt
+        run: pnpm exec nuxt prepare
+
+      - name: Typecheck
+        run: pnpm exec vue-tsc --build --noEmit
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: Unit test
+        run: pnpm exec vitest run
+
+      - name: Build
+        run: pnpm exec nuxt build
+
+      # Kunci service role melewati RLS sepenuhnya. Bocor ke bundle client
+      # berarti seluruh database terekspos.
+      - name: Guard service_role leak
+        run: |
+          if grep -rq "service_role" .output/public/; then
+            echo "::error::service_role ditemukan di bundle client"
+            grep -rl "service_role" .output/public/ || true
+            exit 1
+          fi
+          echo "Bersih: tidak ada service_role di bundle client."

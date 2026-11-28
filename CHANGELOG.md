@@ -2,13 +2,70 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **dokumen saja**. Belum ada kode, belum ada deployment.
+Fase saat ini: **kode aplikasi mulai ada**. M0 selesai, belum tersambung database.
 
 ---
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.4.1.
+Belum ada perubahan setelah 0.5.0.
+
+---
+
+## [0.5.0] - 2026-11-28
+
+Milestone **M0: bootstrap proyek**. Repo git dibuat, Nuxt 4 berjalan, dua locale hidup, CI siap.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `package.json` | Nuxt 4.7.0, `@nuxt/ui` 4.13.1, `@nuxtjs/i18n` 10.7.0, `@supabase/supabase-js` 2.119.2, zod 4.6.7 |
+| `nuxt.config.ts` | modul, `runtimeConfig` Supabase, i18n `prefix_except_default`, preset nitro kondisional |
+| `app/assets/css/main.css` | 12 token warna, 3 keluarga font, spacing 4px, radius, `tabular-nums` |
+| `app/app.vue`, `app/layouts/default.vue`, `app/pages/index.vue` | shell minimal, halaman pembuktian i18n |
+| `i18n/locales/id.json`, `en.json` | label navigasi dan judul halaman |
+| `eslint.config.mjs` | `no-restricted-imports` melarang impor modul server dari `app/` |
+| `tsconfig.json` | project references ke `.nuxt/tsconfig.*.json` |
+| `.github/workflows/ci.yml` | install, prepare, typecheck, lint, build, pemeriksaan kebocoran `service_role` |
+| `supabase/config.toml` | hasil `supabase init`, belum terhubung ke proyek |
+| `.gitignore` | `node_modules` (termasuk bentuk symlink), `.output`, `.nuxt`, `.env`, artefak uji |
+
+### Diubah
+
+- `package.json` script `typecheck` memakai `vue-tsc --build --force`. `--noEmit` tidak berlaku pada project references dan hanya mencetak bantuan `tsc`.
+- `docs/IMPLEMENTATION.md` §2 ditulis ulang: prasyarat symlink `node_modules` dan `onlyBuiltDependencies`, karena `nuxi init` menolak direktori tidak kosong.
+- `docs/IMPLEMENTATION.md` §12 mendapat status M0 beserta tabel keluaran nyata.
+
+### Diperbaiki
+
+1. **`node_modules` tidak bisa dieksekusi.** Proyek berada di NTFS `noexec`. Gejalanya `sh: 1: nuxt: Permission denied` lalu `Cannot find native binding`. Diverifikasi dengan `findmnt` dan dengan `dlopen` berkas yang sama dari `/tmp` yang berhasil. Diperbaiki lewat symlink ke ext4 (D18).
+2. **TypeScript dipaksa 5.9.3.** `typescript@7.0.2` tersedia, tetapi `@typescript-eslint/typescript-estree@8.74.0` mensyaratkan `<6.1.0`, sehingga pnpm memasang dua versi dan menautkan yang lama ke root. Manifest kini menyebut versi yang benar-benar dipakai (D19).
+3. **`vue-router` 4 membayangi `vue-router` 5 milik Nuxt.** Menyebabkan peringatan `vue-router/volar/sfc-route-blocks` saat typecheck. Dihapus dari `dependencies`; Nuxt memasoknya sendiri.
+4. **`.nuxt` basi.** Setelah `vue-router` dibersihkan, direktori `.nuxt` masih menyimpan path versi lama. Dihapus dan digenerate ulang.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm exec vue-tsc --build --force` | exit 0, tanpa keluaran |
+| `pnpm lint` | exit 0, tanpa temuan |
+| `pnpm build` | sukses, 18,3 detik; klien 719,60 kB (205,85 kB gzip) |
+| `curl -s -o /dev/null -w "%{http_code}" /` dan `/en` | `200`, `200` |
+| isi HTML `/` dan `/en` | "Laporan Keuangan", "locale: id" dan "Financial Report", "locale: en" |
+| `pnpm dev --port 3124` | siap dalam 4,71 detik, `200` untuk `/` dan `/en`, dua locale benar |
+| `grep -r "service_role" .output/public/` | kosong |
+| CSS bundle | `--color-forest: #1e4b3c`, `--color-paper`, `.tabular-nums` hadir |
+| `grep -rniE "purple\|violet\|indigo\|magenta" app/` | kosong |
+| `grep -rn "transition: all\|backdrop-filter" app/` | kosong |
+| `design-lint.mjs app/pages/index.vue` | `0 violation(s), 0 warning(s)` |
+
+### Belum diverifikasi
+
+1. **CI belum pernah jalan.** Workflow ditulis dan dibaca, tetapi repo ini belum punya remote. Bukti hijau baru ada setelah push pertama.
+2. **Tampilan belum dilihat.** Model ini tidak menerima input gambar. Halaman dinilai lewat HTML dan CSS hasil build, bukan lewat mata. Ini juga berlaku untuk `pnpm dev`: status 200 dan isi HTML sudah dibuktikan, halamannya belum pernah dilihat.
+3. **Public Sans `tnum`** masih belum terverifikasi: font belum di-self-host, dan CSS yang memuatnya belum diuji dengan digit nyata.
+
 
 ---
 

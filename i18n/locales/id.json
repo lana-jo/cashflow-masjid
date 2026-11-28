@@ -1,0 +1,11 @@
+{
+  "nav": {
+    "home": "Beranda",
+    "report": "Laporan",
+    "donate": "Donasi"
+  },
+  "home": {
+    "title": "Laporan Keuangan",
+    "subtitle": "Pemasukan dan pengeluaran masjid, diperbarui berkala"
+  }
+}

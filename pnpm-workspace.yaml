@@ -1,0 +1,7 @@
+minimumReleaseAgeExclude:
+  - '@eslint/config-array@0.23.7'
+  - eslint@10.16.0
+scriptsPrependNodePath: true
+allowBuilds:
+  esbuild: true
+  vue-demi: true

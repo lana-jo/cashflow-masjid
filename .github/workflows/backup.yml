@@ -1,0 +1,90 @@
+# Backup database harian ke R2.
+# Supabase Free tidak punya backup otomatis maupun PITR (lihat docs/FREE-TIER.md),
+# jadi workflow ini satu-satunya salinan otomatis. Kalau gagal berhari-hari tanpa
+# disadari, tidak ada jaring pengaman.
+#
+# Sekaligus keep-alive: Supabase Free mem-pause project setelah 7 hari tanpa
+# aktivitas database. `select 1` di bawah mencegahnya.
+
+name: backup
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 01:00 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check secrets are configured
+        run: |
+          missing=0
+          for v in SUPABASE_DB_URL R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET; do
+            if [ -z "${!v}" ]; then echo "::error::$v tidak terisi"; missing=1; fi
+          done
+          if [ "$missing" -eq "1" ]; then exit 1; fi
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET }}
+
+      - name: Install postgres client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      # Keep-alive supaya project tidak di-pause. Jangan dihapus.
+      - name: Keep-alive
+        run: psql "$SUPABASE_DB_URL" -c "select 1;"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+      - name: Dump database
+        run: |
+          STAMP="$(date -u +%F)"
+          pg_dump -Fc --no-owner --no-privileges "$SUPABASE_DB_URL" > "db-$STAMP.dump"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+      - name: Upload to R2
+        run: |
+          aws s3 cp "db-$STAMP.dump" \
+            "s3://$R2_BUCKET/db/db-$STAMP.dump" \
+            --endpoint-url "$R2_ENDPOINT"
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+
+      # Retensi 30 hari. Lapisan kedua: psql "$URL" hapus backup > 30 hari.
+      - name: Prune backups older than 30 days
+        run: |
+          CUTOFF="$(date -u -d '30 days ago' +%F)"
+          echo "Menghapus arsip sebelum $CUTOFF"
+          aws s3 ls "s3://$R2_BUCKET/db/" --endpoint-url "$R2_ENDPOINT" \
+            | awk '{print $4}' \
+            | grep -E '^db-[0-9]{4}-[0-9]{2}-[0-9]{2}\.dump$' \
+            | while read -r f; do
+                d="${f#db-}"; d="${d%.dump}"
+                if [[ "$d" < "$CUTOFF" ]]; then
+                  aws s3 rm "s3://$R2_BUCKET/db/$f" --endpoint-url "$R2_ENDPOINT"
+                fi
+              done
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}

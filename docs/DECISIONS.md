@@ -223,3 +223,74 @@ Nama masjid, alamat, logo, rekening, QRIS, nama DKM disimpan di `mosque_settings
 
 **Yang tidak diklaim**: apakah R2 memerlukan metode pembayaran saat aktivasi belum terverifikasi. Periksa saat mendaftar.
 
+
+---
+
+## D18. `node_modules` dipindah ke ext4 karena direktori proyek berada di NTFS `noexec`
+
+**Konteks**: pada M0, `pnpm install` gagal dengan dua galat berturut-turut: `sh: 1: nuxt: Permission denied` (exit 126) saat `postinstall`, lalu `Cannot find native binding` dari `rolldown`. Penyebabnya terukur, bukan dugaan: `findmnt -T /run/media/mrj/DATA` menunjukkan `ntfs3 rw,nosuid,nodev,noexec`. Mount `noexec` menolak eksekusi berkas biner di direktori proyek, sehingga `node_modules/.bin/*` dan `.node` hasil unduhan tidak bisa dijalankan. `dlopen` berkas yang sama dari `/tmp` (tmpfs) berhasil, jadi yang gagal adalah mount, bukan paketnya.
+
+**Keputusan**: `node_modules` dipindah ke ext4 di `/home/mrj/.local/share/keuangan-masjid/node_modules`, dan `node_modules` di direktori proyek berupa symlink ke sana. `storeDir` pnpm diarahkan ke `/home/mrj/.local/share/pnpm-store`.
+
+**Alasan**: alternatifnya adalah me-remount filesystem atau memindahkan seluruh proyek. Remount butuh root dan mengubah sistem pengguna; memindahkan proyek memutus path yang sudah dipakai di seluruh dokumen. Symlink menyelesaikan masalah tanpa keduanya.
+
+**Konsekuensi yang diterima**:
+
+1. `rm -rf node_modules` menghapus symlink dan bukan isinya. Setelah itu symlink harus dibuat ulang sebelum `pnpm install`. Sudah dicatat di [IMPLEMENTATION.md](./IMPLEMENTATION.md) §2.
+2. CI tidak terpengaruh: runner GitHub berada di ext4, symlink tidak ikut ter-commit (`.gitignore` memuat `node_modules` dan `node_modules/`).
+3. Siapa pun yang meng-clone proyek ini ke mount `noexec` akan menabrak galat yang sama. Langkah perbaikannya ada di dokumen, bukan di kepala saya.
+
+---
+
+## D19. TypeScript diturunkan ke 5.9.3, deviasi dari D16
+
+**Konteks**: `typescript@7.0.2` tersedia di registry dan lolos batasan peer `@nuxt/ui` (`^5.6.3 || ^6 || ^7`). Tetapi `@typescript-eslint/typescript-estree@8.74.0`, yang dibawa `@nuxt/eslint` 1.17.0, mensyaratkan `typescript: '>=4.8.4 <6.1.0'`. pnpm menyelesaikan ini dengan memasang **dua** TypeScript (5.9.3 dan 7.0.2) dan menautkan 5.9.3 ke root, sehingga `pnpm exec tsc --version` melaporkan 5.9.3 meskipun `package.json` meminta `^7.0.2`.
+
+**Keputusan**: `package.json` memakai `typescript: "5.9.3"` secara eksplisit. Root cause-nya bukan preferensi, melainkan peer `@nuxt/eslint` yang belum menerima TS 6.1 ke atas.
+
+**Alasan**: versi yang dipakai harus yang tertulis, bukan hasil penyelesaian diam-diam. Menulis `^7.0.2` sementara yang dieksekusi 5.9.3 adalah klaim palsu di manifest.
+
+**Yang harus dipantau**: begitu `@nuxt/eslint` menerima `>=6.1`, naikkan ke TS terbaru dan hapus catatan ini dari D16/D19.
+
+**Terverifikasi pada 2026-11-28**: `pnpm exec tsc --version` → `Version 5.9.3`; `pnpm exec vue-tsc --build --force` → exit 0 tanpa keluaran.
+
+---
+
+## D18. Node tidak dijalankan dari direktori proyek (mount NTFS noexec)
+
+**Konteks temuan**: proyek berada di `/run/media/mrj/DATA`, sebuah mount `ntfs3` dengan opsi `noexec`. `node_modules` di-symlink ke `~/.local/share/keuangan-masjid/node_modules`, dan `pnpm-workspace.yaml` sempat memuat `storeDir` absolut ke home pengembang.
+
+**Akibat yang teramati**:
+
+1. `pnpm exec <binary>` gagal dengan `Command "nuxt" not found`, karena executable bit tidak berlaku di mount `noexec`.
+2. `pnpm-workspace.yaml` berisi path absolut yang pasti gagal di runner CI.
+
+**Keputusan**:
+
+- Perintah dijalankan lewat `node <path>/bin/<tool>.js`, bukan `pnpm exec`, saat bekerja di mesin ini.
+- `storeDir` absolut dipindah ke `.npmrc` lokal yang masuk `.gitignore`.
+- `pnpm-workspace.yaml` hanya berisi konfigurasi yang berlaku di mesin mana pun.
+
+**Konsekuensi**: CI memakai `pnpm exec`, sedangkan pengembangan lokal di mesin ini memakai `node` langsung. Bila pindah ke filesystem ext4, perbedaan itu hilang.
+
+---
+
+## D19. TypeScript 5.9.3, bukan 7.0.2
+
+**Konteks temuan**: D16 menyebut TypeScript 7.0.2 dari registry. Saat bootstrap, `vue-tsc` 3.3.14 gagal dengan `ERR_PACKAGE_PATH_NOT_EXPORTED` pada `typescript/lib/tsc`, dan `typescript-eslint` 8.74.0 menolak berjalan: "typescript-eslint does not support TS 7.0".
+
+**Keputusan**: TypeScript diturunkan ke **5.9.3**. Ini versi stabil terakhir di jalur 5.x.
+
+**Konsekuensi**: `vue-tsc` dan `typescript-eslint` berjalan. Diverifikasi dengan menyuntikkan kesalahan tipe sengaja: typecheck mengembalikan `error TS2322`, exit 2. Jadi typecheck benar-benar memeriksa, bukan melewati.
+
+**Yang belum**: dukungan TS 7 di `typescript-eslint` dilacak di issue mereka. Naikkan hanya setelah ekosistem siap.
+
+---
+
+## D20. `tsconfig.json` root dengan project references
+
+**Konteks**: proyek hasil `nuxt init` tidak menyertakan `tsconfig.json` di root; Nuxt hanya membuat `.nuxt/tsconfig.json`. Akibatnya `vue-tsc --noEmit` mencetak bantuan `tsc` dan keluar dengan kode 1, bukan memeriksa apa pun.
+
+**Keputusan**: root `tsconfig.json` berisi `files: []` dan `references` ke empat config Nuxt (`.nuxt/tsconfig.app.json`, `server`, `shared`, `node`). Typecheck memakai `vue-tsc --build --noEmit`, bukan `--noEmit` saja.
+
+**Konsekuensi**: `--build` dibutuhkan agar project references diikuti. Tanpa `--build`, tidak ada yang diperiksa meski exit 0.

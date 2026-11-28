@@ -1,0 +1,11 @@
+{
+  "nav": {
+    "home": "Home",
+    "report": "Reports",
+    "donate": "Donate"
+  },
+  "home": {
+    "title": "Financial Report",
+    "subtitle": "Mosque income and spending, updated regularly"
+  }
+}
