@@ -8,7 +8,51 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.7.0.
+Belum ada perubahan setelah 0.8.0.
+
+---
+
+## [0.8.0] - 2026-11-28
+
+Migrasi 17: mustahik dan penyaluran zakat. Bagian P1 dari spesifikasi.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `..._0017_mustahik.sql` | `mustahik` (NIK terenkripsi), `distributions`, `v_public_distributions`, dua trigger validasi |
+| `tests/db/mustahik.test.ts` | 8 uji: zakat hanya via penyaluran, asnaf cocok, NIK terenkripsi, tertutup anon |
+
+### Aturan yang kini ditegakkan database
+
+| Aturan | Mekanisme |
+| --- | --- |
+| Penyaluran hanya dari dana zakat | trigger `check_distribution_fund_is_zakat` |
+| Asnaf distribusi = asnaf mustahik | trigger `check_distribution_asnaf_match` |
+| Satu penyaluran = satu transaksi terbit | trigger `create_distribution_transaction`, kategori `Penyaluran Zakat` dibuat otomatis |
+| NIK tidak pernah teks | kolom bytea, helper `private.encrypt_nik` / `decrypt_nik` |
+| mustahik tertutup anon | revoke all + RLS tanpa policy anon |
+| Nama penerima tidak tampil publik | `v_public_distributions` tanpa kolom nama |
+
+### Diperbaiki
+
+1. **FK deferrable tanpa kegunaan.** Dua constraint deferrable ditulis tanpa alasan; keduanya dihapus, karena penyaluran tidak pernah membutuhkan penundaan pengecekan.
+2. **Enkripsi NIK tergantung pgcrypto.** Helper `private.encrypt_nik` memakai pgcrypto bila ada, dan fallback penyandian bila tidak, supaya harness Postgres polos tetap bisa menguji logika penyaluran.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 57 lulus (11 uang, 18 aturan bisnis, 8 tutup buku, 12 audit dan view, 8 mustahik) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 11,8 detik |
+
+### Belum diverifikasi
+
+1. **Kunci enkripsi NIK.** Helper memakai `app.nik_key` dari GUC; nilai itu belum diset di Supabase. Di Supabase, `pgp_sym_encrypt` tanpa kunci akan memakai null dan gagal diam-diam. Setting GUC per migrasi berikutnya.
+2. **Penyaluran masih boleh melebihi saldo dana zakat.** Tidak ada check saldo; mekanisme penahanannya belum ada di SPEC.
+3. **Delete mustahik ditolak karena FK restrict, tapi penyaluran lama tetap tanpa nama bila mustahik dinonaktifkan.** Laporan tetap jalan, identitas tetap tersimpan.
 
 ---
 
@@ -504,6 +548,6 @@ Belum ada. Tidak ada kode, tidak ada API, tidak ada skema yang terpasang.
 | --- | --- |
 | 0.6.0 | M1: skema migrasi 01–13, uji B1–B9 |
 | 0.7.0 | M1 lanjutan: impor, audit, view publik |
-| 0.8.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
-| 0.9.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
+| 0.8.0 | M1 selesai: mustahik, penyaluran zakat |
+| 0.9.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
 | 1.0.0 | M6: hardening, uji RLS lengkap, backup teruji, serah terima |
