@@ -1,0 +1,48 @@
+import { z } from 'zod'
+import { defineEventHandler, getQuery, createError } from 'h3'
+
+const listQuery = z.object({
+  fundId: z.string().uuid().optional(),
+  status: z.enum(['draft', 'published']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0)
+})
+
+/**
+ * Daftar transaksi untuk tabel admin. Memuat donor_name karena ini
+ * area admin, bukan halaman publik.
+ */
+export default defineEventHandler(async (event) => {
+  const query = listQuery.parse(getQuery(event))
+
+  const admin = useAdminClient()
+  let queryBuilder = admin
+    .from('transactions')
+    .select(`
+      id, type, amount, occurred_on, description, donor_name, method,
+      reference_no, status, created_at,
+      fund:funds (id, code, name),
+      category:categories (id, name)
+    `)
+    .order('occurred_on', { ascending: false })
+    .order('created_at', { ascending: false })
+    .range(query.offset, query.offset + query.limit - 1)
+
+  if (query.fundId) {
+    queryBuilder = queryBuilder.eq('fund_id', query.fundId)
+  }
+  if (query.status) {
+    queryBuilder = queryBuilder.eq('status', query.status)
+  }
+
+  const { data, error } = await queryBuilder
+
+  if (error) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: `Gagal membaca transaksi: ${error.message}`
+    })
+  }
+
+  return { transactions: data ?? [] }
+})

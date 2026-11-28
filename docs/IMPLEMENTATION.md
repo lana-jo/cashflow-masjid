@@ -441,6 +441,8 @@ Sisa milestone:
 | M2 | Auth + admin shell | login jalan, guard menolak anon, layout admin | 1,5 jam |
 
 **Status M2 pada 2026-11-28: kode selesai dan guard terverifikasi, login end-to-end belum.** Guard terbukti di server dev dan `nuxt preview`: 401 tanpa cookie, 403 origin salah, 400 zod, halaman publik tetap 200. Login sungguhan menunggu proyek Supabase dan akun admin; tanpa itu, `getUser` dan pembacaan profil belum pernah dijalankan.
+
+**Status M3 (bagian 1) pada 2026-11-28: CRUD transaksi dan transfer selesai di kode, belum pernah menyentuh Supabase.** 82 test hijau termasuk 18 uji skema zod. Yang terbukti: validasi form, konversi nominal, dan guard API. Yang belum: tulis baca sungguhan ke database, upload bukti, dan editor blur (butuh Supabase Storage).
 | M3 | CRUD transaksi + upload | input, edit, transfer, lampiran + blur | 3 jam |
 | M4 | Tutup buku + publik | snapshot, publish, laporan ID/EN, cetak | 3 jam |
 | M5 | Mustahik + impor/ekspor | P1 selesai | 4 jam |

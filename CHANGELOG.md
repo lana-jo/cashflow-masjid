@@ -8,7 +8,59 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.9.0.
+Belum ada perubahan setelah 1.0.0.
+
+---
+
+## [1.0.0] - 2026-11-28
+
+Milestone **M3 (bagian 1): CRUD transaksi dan transfer**.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `shared/schemas.ts` | zod untuk buat/edit/transfer, nominal via `parseAmount` |
+| `server/api/admin/transactions/index.post.ts` | buat income/expense/opening |
+| `server/api/admin/transactions/index.get.ts` | daftar 50 terakhir, filter dana dan status |
+| `server/api/admin/transactions/[id].patch.ts` | edit sebagian, termasuk `noReceiptReason` |
+| `server/api/admin/transactions/[id].delete.ts` | soft delete |
+| `server/api/admin/transfer.post.ts` | transfer dua kaki, kategori transfer dibuat otomatis |
+| `server/api/admin/funds.get.ts` | dana dan kategori aktif untuk dropdown |
+| `app/pages/admin/transactions.vue` | form input cepat + daftar |
+| `tests/server/schemas.test.ts` | 18 uji kontrak form |
+
+### Perilaku yang ditegakkan
+
+- Nominal `50rb`, `50.000`, `1jt` dinormalkan ke bigint lewat `parseAmount`, satu kontrak dengan database.
+- `expense` dan `opening` tanpa keterangan ditolak di form dan di database.
+- Transfer ke dana yang sama ditolak di form; transfer tidak seimbang ditolak database (B5).
+- Tombol "Simpan dan tambah lagi" mempertahankan dana dan kategori terakhir (SPEC §5.1).
+- Tabel berubah menjadi daftar berlabel di bawah 640px; gulir horizontal tidak ada.
+
+### Diperbaiki
+
+1. **`useFetch` tanpa tipe menghasilkan `{}`**, sehingga `catalog.value.funds` gagal typecheck. Respons route kini punya tipe eksplisit.
+2. **UUID pada data uji salah varian.** Digit ketiga harus 1-8 dan varian 89ab; UUID uji lama ditolak zod.
+3. **Alias `~~/shared/schemas` tidak dikenal Vitest.** Test memakai path relatif; alias hanya untuk kode Nuxt.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 82 lulus (18 uji skema baru) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,7 detik |
+| `nuxt preview` | `/admin/transactions` 200 dengan form dan keadaan kosong; API tanpa sesi 401; transfer tanpa origin 403 |
+| `design-lint.mjs` | `0 violation(s), 0 warning(s)` |
+| anti-slop grep pada berkas baru | kosong |
+
+### Belum diverifikasi
+
+1. **CRUD belum pernah menyentuh Supabase.** Semua API menunggu env Supabase; yang terbukti hanya validasi form dan guard.
+2. **Upload bukti dan editor blur belum ada.** Itu bagian kedua M3, setelah env Supabase siap karena butuh Storage.
+3. **Halaman admin belum dilihat di 320px, 390px, dan 1440px oleh mata.** Struktur mobile-first sudah ditulis, pengukuran visual belum.
 
 ---
 
