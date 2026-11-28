@@ -266,3 +266,31 @@ Nama masjid, alamat, logo, rekening, QRIS, nama DKM disimpan di `mosque_settings
 **Keputusan**: root `tsconfig.json` berisi `files: []` dan `references` ke empat config Nuxt (`.nuxt/tsconfig.app.json`, `server`, `shared`, `node`). Typecheck memakai `vue-tsc --build --noEmit`, bukan `--noEmit` saja.
 
 **Konsekuensi**: `--build` dibutuhkan agar project references diikuti. Tanpa `--build`, tidak ada yang diperiksa meski exit 0.
+
+---
+
+## D21. Uji database memakai PGlite, karena tidak ada Docker maupun Postgres
+
+**Konteks**: `supabase start` butuh Docker, dan mesin ini tidak punya Docker maupun Podman. Tidak ada `psql` maupun Postgres sistem. `sudo` minta kata sandi, jadi memasang Postgres lewat apt bukan jalur yang bisa dijalankan tanpa campur tangan pemilik. Akibatnya aturan B1 sampai B9 tidak bisa dibuktikan hanya dengan menulis migrasi.
+
+**Temuan**: `@electric-sql/pglite` 0.6.0 menjalankan **PostgreSQL 19** asli lewat WASM, tanpa server dan tanpa root. Yang terverifikasi bisa dipakai: `bigint` dengan `pg_typeof` benar, check constraint, trigger PL/pgSQL, `security definer`, `force row level security`, role, dan policy. Yang tidak tersedia: `pgcrypto` dan `pg_trgm`.
+
+**Keputusan**: uji database memakai PGlite sebagai harness di CI dan lokal. Dua migrasi yang butuh ekstensi hanya-Supabase dipisah dan dilewati harness, dengan pola nama `*_supabase.sql`. Harness memberi shim `auth.users`, `auth.uid()`, dan role `anon`/`authenticated`/`service_role` yang meniru Supabase.
+
+**Alasan**: alternatifnya menunggu proyek Supabase dibuat, dan itu berarti seluruh aturan bisnis tidak teruji selama menunggu. PGlite menguji logika yang justru paling mudah salah (trigger, urutan migrasi, FK komposit) hari ini juga. Ia bukan pengganti uji di Supabase, karena ekstensi, PostgREST, dan perilaku RLS sungguhan berbeda.
+
+**Konsekuensi yang diterima**:
+
+1. Dua migrasi Supabase belum pernah dieksekusi. Kalau ada salah tulis di sana, baru ketahuan saat `supabase db push`.
+2. Uji RLS di harness memakai role dan `set role`, bukan klien anon PostgREST. Ia membuktikan policy menolak, bukan membuktikan jalur HTTP.
+3. `pnpm add -D @electric-sql/pglite` menambah satu devDependency. Tidak masuk bundle produksi.
+
+**Bug nyata yang ditangkap harness ini, yang tidak terlihat dari membaca kode**:
+
+1. **Trigger `check_period_lock` mengembalikan `old` pada UPDATE**, sehingga setiap perubahan transaksi dibatalkan diam-diam tanpa galat. Sekarang mengembalikan `new` untuk UPDATE dan `old` untuk DELETE.
+2. **`transfer_id` diberi FK ke `transactions(id)`**, padahal itu id pengelompokan, bukan referensi baris. Kaki pertama transfer mustahil dimasukkan. FK dihapus.
+3. **`private.is_admin()` dibuat sebelum `profiles` ada.** SQL function memvalidasi tabel saat dibuat, jadi migrasi gagal. Dipindah ke migrasi 06.
+4. **Policy di migrasi tabel memanggil fungsi yang belum ada.** Semua policy dipindah ke migrasi 13.
+5. **Constraint B4 memakai subquery di `check`**, yang tidak diizinkan Postgres. Diganti trigger.
+
+Lima dari lima temuan ini akan lolos semua pemeriksaan bila migrasi hanya ditulis dan tidak pernah dijalankan. Ini alasan kuat mempertahankan harness meski nanti Docker tersedia.

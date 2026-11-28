@@ -2,13 +2,86 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **kode aplikasi mulai ada**. M0 selesai, belum tersambung database.
+Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai kecuali pemasangan ke Supabase.
 
 ---
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 0.5.0.
+Belum ada perubahan setelah 0.6.0.
+
+---
+
+## [0.6.0] - 2026-11-28
+
+Milestone **M1: skema database**. 13 migrasi, 18 uji database, dan harness Postgres tanpa Docker.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `supabase/migrations/20261128090001_extensions.sql` | skema `private` |
+| `..._0002_extensions_supabase.sql` | `pgcrypto`, `pg_trgm` (hanya Supabase) |
+| `..._0003_enums.sql` | 8 enum domain |
+| `..._0004_helpers.sql` | `private.set_updated_at()` |
+| `..._0005_settings.sql` | `mosque_settings` satu baris, `bank_accounts` |
+| `..._0006_profiles.sql` | `profiles`, `private.is_admin()` |
+| `..._0007_funds_categories.sql` | `funds`, `categories`, FK komposit, trigger kategori "Saldo Awal" |
+| `..._0008_periods.sql` | `periods`, `period_fund_snapshots` dengan check aritmetika |
+| `..._0009_transactions.sql` | `transactions`, 5 trigger aturan, 5 index |
+| `..._0010_close_period.sql` | `close_period()`, `publish_period()` |
+| `..._0011_attachments.sql` | `attachments`, batas 3 foto, B7 dua arah |
+| `..._0012_search_index_supabase.sql` | index GIN `gin_trgm_ops` |
+| `..._0013_rls.sql` | semua policy dan `revoke all` dari anon |
+| `tests/db/harness.ts` | PGlite + shim `auth`, role, loader migrasi |
+| `tests/db/business-rules.test.ts` | 18 uji: B1 sampai B7 dan RLS |
+| `tests/db/close-period.test.ts` | 8 uji: B8, B9, snapshot, carry-over, publish, kunci periode terbit |
+
+### Aturan yang kini ditegakkan database
+
+| Aturan | Mekanisme |
+| --- | --- |
+| B1 kategori satu dana | FK komposit `(fund_id, category_id)` |
+| B2 arah kategori cocok | trigger `check_category_direction` |
+| B3 periode tertutup mengunci | trigger `resolve_period_and_lock` dan `check_period_lock` |
+| B4 zakat tanpa pengeluaran manual | trigger `check_zakat_expense` |
+| B5 transfer dua kaki seimbang | unique index + trigger `check_transfer_pair` |
+| B6 nominal positif | check constraint |
+| B7 bukti wajib di atas Rp1.000.000 | trigger dua arah: saat terbit dan saat lampiran dihapus |
+| B8 tutup buku butuh semua terbit | `close_period()` menolak bila ada draft |
+| B9 snapshot hanya via prosedur | `revoke insert/update/delete` dari role aplikasi |
+
+### Diperbaiki
+
+Lima bug yang hanya muncul saat migrasi benar-benar dijalankan. Semuanya lolos bila migrasi cuma ditulis.
+
+1. **Setiap UPDATE transaksi dibatalkan diam-diam.** Trigger `check_period_lock` mengembalikan `old` pada UPDATE, jadi perubahan tidak tersimpan tanpa galat apa pun.
+2. **Kaki pertama transfer mustahil dimasukkan.** `transfer_id` diberi FK ke `transactions(id)`, padahal itu id pengelompokan, bukan referensi baris.
+3. **Migrasi gagal karena urutan fungsi.** `private.is_admin()` dibuat sebelum `profiles` ada; SQL function memvalidasi tabel saat dibuat.
+4. **Policy memanggil fungsi yang belum ada.** Semua policy dipindah ke migrasi 13.
+5. **Subquery di dalam `check` constraint** untuk B4, yang tidak diizinkan Postgres. Diganti trigger.
+6. **`close_period()` mustahil berhasil.** Insert snapshot menulis `closing_balance = 0`, sehingga check aritmetika menolak baris sebelum update yang seharusnya memperbaikinya. Saldo akhir kini dihitung langsung di dalam insert.
+7. **`supabase/migrations/` tidak ada di plan awal.** Semua migrasi ini berada di folder baru; `supabase init` hanya membuat `config.toml`.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| Migrasi pada Postgres 19 (PGlite) | 11 diterapkan, 2 dilewati (butuh `pgcrypto`/`pg_trgm`) |
+| Objek terbentuk | 9 tabel, 16 trigger, 12 fungsi `private` |
+| `pnpm test` | 37 lulus (11 uang, 18 aturan bisnis, 8 tutup buku) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,2 detik |
+| Uji non-vakum | trigger B2 dimatikan: tepat 2 test B2 gagal; dipulihkan, 18/18 lulus |
+
+### Belum diverifikasi
+
+1. **Migrasi belum pernah jalan di Supabase.** Dua migrasi `_supabase` belum dieksekusi sama sekali.
+2. **RLS diuji lewat `set role`, bukan klien anon PostgREST.** Policy terbukti menolak, jalur HTTP belum.
+3. **`mustahik`, `distributions`, `audit_logs`, `import_batches`, dan view publik belum ada.** Itu migrasi 14 sampai 17 di rencana P1.
+4. **Uji tutup buku belum menutup kasus transaksi `deleted_at`.** Soft delete belum punya uji tersendiri di snapshot.
+
 
 ---
 

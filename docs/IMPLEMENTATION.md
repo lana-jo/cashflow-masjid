@@ -142,20 +142,26 @@ Satu migrasi, satu tanggung jawab. Jangan gabung, karena rollback selektif nanti
 
 | # | Berkas | Isi |
 | --- | --- | --- |
-| 01 | `01_extensions.sql` | `pgcrypto`, `pg_trgm` (pencarian deskripsi), skema `private` untuk helper |
-| 02 | `02_enums.sql` | `fund_kind`, `tx_direction`, `tx_type`, `tx_status`, `period_status`, `asnaf`, `redaction_status`, `import_source` |
-| 03 | `03_helpers.sql` | `private.is_admin()`, `private.assert_period_open(uuid)`, `private.set_updated_at()` |
-| 04 | `04_settings.sql` | `mosque_settings`, `bank_accounts` |
-| 05 | `05_profiles.sql` | `profiles` (FK ke `auth.users`), `role`, `is_active` |
-| 06 | `06_funds_categories.sql` | `funds`, `categories`, unique `(fund_id, id)`, seed "Saldo Awal" per dana |
-| 07 | `07_periods.sql` | `periods`, `period_fund_snapshots`, fungsi `close_period()` |
-| 08 | `08_transactions.sql` | `transactions`, FK komposit, index, trigger B2/B3/B4/B5/B6, `deleted_at` |
-| 09 | `09_attachments.sql` | `attachments`, policy storage, `redaction_status` |
-| 10 | `10_mustahik_distributions.sql` | `mustahik` (NIK terenkripsi), `distributions`, trigger yang membuat transaksi kas |
-| 11 | `11_audit.sql` | `audit_logs`, trigger per tabel, `revoke update, delete` |
-| 12 | `12_views_rls.sql` | view publik `v_public_*`, `revoke all on tables from anon`, policy admin, grants |
-| 13 | `13_imports.sql` | `import_batches`, kolom `import_batch_id` di transaksi |
-| 14 | `14_seed.sql` | seed idempoten: profil admin dikosongkan, contoh dana, contoh kategori |
+| 01 | `_extensions.sql` | skema `private` untuk helper |
+| 02 | `_extensions_supabase.sql` | `pgcrypto`, `pg_trgm`. Terpisah karena tidak ada di Postgres polos |
+| 03 | `_enums.sql` | `fund_kind`, `tx_direction`, `tx_type`, `tx_status`, `period_status`, `asnaf`, `redaction_status`, `import_source` |
+| 04 | `_helpers.sql` | `private.set_updated_at()` |
+| 05 | `_settings.sql` | `mosque_settings`, `bank_accounts` |
+| 06 | `_profiles.sql` | `profiles` (FK ke `auth.users`), `private.is_admin()` |
+| 07 | `_funds_categories.sql` | `funds`, `categories`, unique `(fund_id, id)`, trigger kategori "Saldo Awal" |
+| 08 | `_periods.sql` | `periods`, `period_fund_snapshots` |
+| 09 | `_transactions.sql` | `transactions`, FK komposit, index, trigger B2/B3/B4/B5/B6 |
+| 10 | `_close_period.sql` | `close_period()`, `publish_period()`, B8 dan B9 |
+| 11 | `_attachments.sql` | `attachments`, batas 3 foto, B7 |
+| 12 | `_search_index_supabase.sql` | index GIN `gin_trgm_ops`, butuh `pg_trgm` |
+| 13 | `_rls.sql` | semua policy, `revoke all` dari anon |
+
+Nama berkas memakai timestamp (`20261128090001_...`), bukan nomor urut dua digit, karena Supabase CLI hanya menerima format itu dan `10_` akan terurut sebelum `2_` secara leksikografis.
+
+**Dua koreksi dari urutan rencana awal.** Keduanya ditemukan saat migrasi benar-benar dijalankan, bukan saat menulis:
+
+1. **Policy dipisah ke migrasi 13.** Rencana awal menaruh policy di migrasi pembuatan tabelnya. Itu gagal: policy di `04_settings.sql` memanggil `private.is_admin()` yang baru ada setelah `profiles` dibuat di `05`. Memisahkan policy ke satu migrasi akhir menghilangkan seluruh kelas masalah urutan ini.
+2. **`private.is_admin()` pindah dari `03_helpers.sql` ke `06_profiles.sql`.** SQL function memvalidasi tabel yang dibacanya saat `create`, jadi ia tidak bisa dibuat sebelum `profiles` ada.
 
 Aturan: **setiap migrasi harus bisa dijalankan dua kali tanpa efek samping** untuk bagian seed (`on conflict do nothing`), karena `supabase db push` bisa diulang.
 
@@ -413,11 +419,25 @@ Uji RLS adalah yang paling penting dan paling sering dilewatkan. Tanpa itu, "ama
 
 Penyimpangan dari rencana awal tercatat sebagai D18 (`node_modules` di ext4) dan D19 (TypeScript 5.9.3).
 
+**Status M1 pada 2026-11-28: skema selesai dan teruji, belum terpasang di Supabase.** Bukti keluaran nyata:
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Migrasi dijalankan pada Postgres 19 (PGlite) | 11 dari 13 diterapkan, 2 dilewati karena butuh `pgcrypto`/`pg_trgm` |
+| Objek terbentuk | 9 tabel, 16 trigger, 12 fungsi di skema `private` |
+| `pnpm test` | 29 lulus (11 uji uang, 18 uji database) |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 12,2 detik |
+| Uji non-vakum | trigger B2 dimatikan: tepat 2 test B2 gagal, 16 lain tetap lulus; migrasi dipulihkan dan 18/18 lulus lagi |
+
+**Yang belum**: migrasi belum pernah dijalankan di proyek Supabase sungguhan, karena belum ada proyek dev. Dua migrasi `_supabase` (ekstensi dan index GIN) belum pernah dieksekusi sama sekali, jadi kemungkinan gagal di sana belum terukur.
+
 Sisa milestone:
 
 | # | Milestone | Definisi selesai | Estimasi |
 | --- | --- | --- | --- |
-| M1 | Skema 01–09 | migrasi 01–09 terpasang, uji B1–B6 lulus | 3 jam |
+| M1 | Skema 01–13 | migrasi terpasang di Supabase dev, uji B1–B7 lulus di sana | sisa: 0,5 jam setelah proyek dev ada |
 | M2 | Auth + admin shell | login jalan, guard menolak anon, layout admin | 1,5 jam |
 | M3 | CRUD transaksi + upload | input, edit, transfer, lampiran + blur | 3 jam |
 | M4 | Tutup buku + publik | snapshot, publish, laporan ID/EN, cetak | 3 jam |
