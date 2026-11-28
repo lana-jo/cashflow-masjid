@@ -93,13 +93,13 @@ async function save() {
 
 <template>
   <section class="flex flex-col gap-6">
-    <h1 class="font-serif text-2xl">
+    <h1 class="font-serif text-3xl">
       Pengaturan
     </h1>
 
     <div
       v-if="notConfigured"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         Pengaturan belum bisa dibaca
@@ -111,7 +111,7 @@ async function save() {
 
     <p
       v-else-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       Gagal membaca pengaturan. Coba muat ulang.
@@ -119,81 +119,81 @@ async function save() {
 
     <form
       v-else
-      class="flex flex-col gap-4 rounded-md border border-line bg-surface p-4"
+      class="flex flex-col gap-4"
       @submit.prevent="save"
     >
       <div class="grid gap-4 sm:grid-cols-2">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Nama masjid</span>
+        <label class="km-field">
+          <span class="km-label">Nama masjid</span>
           <input
             v-model="form.name"
             maxlength="120"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Nama masjid (English, opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Nama masjid (English, opsional)</span>
           <input
             v-model="form.nameEn"
             maxlength="120"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
         <label class="flex flex-col gap-1 sm:col-span-2">
-          <span class="text-sm text-ink-muted">Alamat</span>
+          <span class="km-label">Alamat</span>
           <input
             v-model="form.address"
             maxlength="300"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Telepon (opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Telepon (opsional)</span>
           <input
             v-model="form.contactPhone"
             type="tel"
             maxlength="40"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Email (opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Email (opsional)</span>
           <input
             v-model="form.contactEmail"
             type="email"
             maxlength="120"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Nama ketua DKM</span>
+        <label class="km-field">
+          <span class="km-label">Nama ketua DKM</span>
           <input
             v-model="form.dkmChairName"
             maxlength="120"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Tanggal mulai pencatatan</span>
+        <label class="km-field">
+          <span class="km-label">Tanggal mulai pencatatan</span>
           <input
             v-model="form.ledgerStartOn"
             type="date"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
           <span class="text-xs text-stone">Transaksi sebelum tanggal ini tidak dihitung.</span>
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Bahasa bawaan</span>
+        <label class="km-field">
+          <span class="km-label">Bahasa bawaan</span>
           <select
             v-model="form.localeDefault"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
             <option value="id">Indonesia</option>
             <option value="en">English</option>
@@ -226,7 +226,7 @@ async function save() {
       <button
         type="submit"
         :disabled="saving"
-        class="min-h-11 self-start rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        class="km-btn km-btn-primary self-start"
       >
         {{ saving ? 'Menyimpan...' : 'Simpan pengaturan' }}
       </button>
@@ -234,9 +234,9 @@ async function save() {
 
     <div
       v-if="data && data.bankAccounts.length > 0"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-rule pt-5"
     >
-      <h2 class="text-base font-medium">
+      <h2 class="km-eyebrow">
         Rekening donasi
       </h2>
       <ul class="mt-2 flex flex-col gap-2">

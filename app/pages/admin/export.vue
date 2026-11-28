@@ -94,7 +94,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 <template>
   <section class="flex flex-col gap-6">
-    <h1 class="font-serif text-2xl">
+    <h1 class="font-serif text-3xl">
       Ekspor
     </h1>
 
@@ -107,19 +107,19 @@ function saveBlob(blob: Blob, filename: string) {
     </p>
 
     <form
-      class="flex flex-col gap-4 rounded-md border border-line bg-surface p-4"
+      class="flex flex-col gap-4"
       @submit.prevent="downloadCsv"
     >
-      <h2 class="text-base font-medium">
+      <h2 class="km-eyebrow">
         Ekspor CSV transaksi
       </h2>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Dana (opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Dana (opsional)</span>
           <select
             v-model="selectedFund"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
             <option value="">
               Semua dana
@@ -134,11 +134,11 @@ function saveBlob(blob: Blob, filename: string) {
           </select>
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Pemisah kolom</span>
+        <label class="km-field">
+          <span class="km-label">Pemisah kolom</span>
           <select
             v-model="delimiter"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
             <option value=";">
               Titik koma (Excel Indonesia)
@@ -149,21 +149,21 @@ function saveBlob(blob: Blob, filename: string) {
           </select>
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Dari tanggal (opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Dari tanggal (opsional)</span>
           <input
             v-model="from"
             type="date"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
 
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-ink-muted">Sampai tanggal (opsional)</span>
+        <label class="km-field">
+          <span class="km-label">Sampai tanggal (opsional)</span>
           <input
             v-model="to"
             type="date"
-            class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            class="km-input"
           >
         </label>
       </div>
@@ -175,14 +175,14 @@ function saveBlob(blob: Blob, filename: string) {
       <button
         type="submit"
         :disabled="downloading !== ''"
-        class="min-h-11 self-start rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        class="km-btn km-btn-primary self-start"
       >
         {{ downloading === 'csv' ? 'Menyiapkan...' : 'Unduh CSV' }}
       </button>
     </form>
 
-    <div class="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
-      <h2 class="text-base font-medium">
+    <div class="flex flex-col gap-3">
+      <h2 class="km-eyebrow">
         Ekspor JSON lengkap
       </h2>
       <p class="text-sm text-ink-muted">
@@ -192,7 +192,7 @@ function saveBlob(blob: Blob, filename: string) {
       <button
         type="button"
         :disabled="downloading !== ''"
-        class="min-h-11 self-start rounded-md border border-line-strong px-4 text-base text-forest hover:bg-paper disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        class="km-btn km-btn-secondary self-start"
         @click="downloadJson"
       >
         {{ downloading === 'json' ? 'Menyiapkan...' : 'Unduh JSON' }}

@@ -135,8 +135,8 @@ function categoriesOf(fundId: string): CategoryRow[] {
 </script>
 
 <template>
-  <section class="flex flex-col gap-6">
-    <h1 class="font-serif text-2xl">
+  <section class="flex flex-col gap-8">
+    <h1 class="font-serif text-3xl">
       Dana dan Kategori
     </h1>
 
@@ -150,7 +150,7 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
     <div
       v-if="notConfigured"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         Dana belum bisa dibaca
@@ -162,7 +162,7 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
     <p
       v-else-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       Gagal membaca dana. Coba muat ulang.
@@ -170,41 +170,41 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
     <template v-else>
       <form
-        class="flex flex-col gap-4 rounded-md border border-line bg-surface p-4"
+        class="flex flex-col gap-4"
         @submit.prevent="addFund"
       >
-        <h2 class="text-base font-medium">
+        <h2 class="km-eyebrow">
           Tambah dana
         </h2>
 
         <div class="grid gap-4 sm:grid-cols-2">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Kode</span>
+          <label class="km-field">
+            <span class="km-label">Kode</span>
             <input
               v-model="newFund.code"
               required
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
               placeholder="infaq-jumat"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
             <span class="text-xs text-stone">Huruf kecil, angka, tanda hubung. Dipakai di URL publik.</span>
           </label>
 
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Nama</span>
+          <label class="km-field">
+            <span class="km-label">Nama</span>
             <input
               v-model="newFund.name"
               required
               maxlength="80"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
           </label>
 
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Jenis</span>
+          <label class="km-field">
+            <span class="km-label">Jenis</span>
             <select
               v-model="newFund.kind"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
               <option value="umum">Umum</option>
               <option value="infaq">Infaq / Sedekah</option>
@@ -216,12 +216,12 @@ function categoriesOf(fundId: string): CategoryRow[] {
             <span class="text-xs text-stone">Jenis zakat mengunci pengeluaran ke modul penyaluran.</span>
           </label>
 
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Peruntukan (opsional)</span>
+          <label class="km-field">
+            <span class="km-label">Peruntukan (opsional)</span>
             <input
               v-model="newFund.description"
               maxlength="500"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
           </label>
         </div>
@@ -229,27 +229,27 @@ function categoriesOf(fundId: string): CategoryRow[] {
         <button
           type="submit"
           :disabled="savingFund"
-          class="min-h-11 self-start rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          class="km-btn km-btn-primary self-start"
         >
           {{ savingFund ? 'Menyimpan...' : 'Tambah dana' }}
         </button>
       </form>
 
       <form
-        class="flex flex-col gap-4 rounded-md border border-line bg-surface p-4"
+        class="flex flex-col gap-4"
         @submit.prevent="addCategory"
       >
-        <h2 class="text-base font-medium">
+        <h2 class="km-eyebrow">
           Tambah kategori
         </h2>
 
         <div class="grid gap-4 sm:grid-cols-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Dana</span>
+          <label class="km-field">
+            <span class="km-label">Dana</span>
             <select
               v-model="newCategory.fundId"
               required
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
               <option
                 v-for="fund in funds"
@@ -261,24 +261,24 @@ function categoriesOf(fundId: string): CategoryRow[] {
             </select>
           </label>
 
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Arah</span>
+          <label class="km-field">
+            <span class="km-label">Arah</span>
             <select
               v-model="newCategory.direction"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
               <option value="income">Pemasukan</option>
               <option value="expense">Pengeluaran</option>
             </select>
           </label>
 
-          <label class="flex flex-col gap-1">
-            <span class="text-sm text-ink-muted">Nama</span>
+          <label class="km-field">
+            <span class="km-label">Nama</span>
             <input
               v-model="newCategory.name"
               required
               maxlength="80"
-              class="min-h-11 rounded-sm border border-line-strong bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              class="km-input"
             >
           </label>
         </div>
@@ -286,30 +286,30 @@ function categoriesOf(fundId: string): CategoryRow[] {
         <button
           type="submit"
           :disabled="savingCategory || !newCategory.fundId"
-          class="min-h-11 self-start rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          class="km-btn km-btn-primary self-start"
         >
           {{ savingCategory ? 'Menyimpan...' : 'Tambah kategori' }}
         </button>
       </form>
 
-      <div>
-        <h2 class="mb-3 text-base font-medium">
+      <div class="km-rule pt-5">
+        <h2 class="km-eyebrow">
           Daftar dana
         </h2>
 
-        <ul class="flex flex-col gap-3">
+        <ul class="mt-2 flex flex-col">
           <li
             v-for="fund in funds"
             :key="fund.id"
-            class="rounded-md border border-line bg-surface p-4"
+            class="border-b border-line py-4"
           >
             <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p class="font-medium">
+              <div class="min-w-0">
+                <p class="text-base font-medium">
                   {{ fund.name }}
                   <span
                     v-if="!fund.is_active"
-                    class="ml-2 rounded-sm border border-line px-2 text-xs text-stone"
+                    class="ml-2 text-xs font-normal text-stone"
                   >nonaktif</span>
                 </p>
                 <p class="text-sm text-ink-muted">
@@ -325,7 +325,7 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
               <button
                 type="button"
-                class="min-h-11 rounded-md border border-line-strong px-4 text-base text-forest hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                class="km-btn km-btn-secondary"
                 @click="toggleFund(fund)"
               >
                 {{ fund.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
@@ -355,7 +355,7 @@ function categoriesOf(fundId: string): CategoryRow[] {
 
           <li
             v-if="funds.length === 0"
-            class="rounded-md border border-line bg-surface p-4"
+            class="py-4"
           >
             <p class="font-medium">
               Belum ada dana

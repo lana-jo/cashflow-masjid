@@ -2,7 +2,8 @@
 import { formatIDR } from '~~/shared/money'
 definePageMeta({ layout: 'admin' })
 
-// Daftar periode untuk tutup buku dan publikasi.
+// Daftar periode untuk tutup buku dan publikasi. Status dibedakan
+// lewat teks dan titik, bukan hanya warna (DESIGN.md §6 butir 5).
 interface PeriodsResponse {
   periods: Array<{
     id: string
@@ -66,8 +67,8 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
 </script>
 
 <template>
-  <section class="flex flex-col gap-5">
-    <h1 class="font-serif text-2xl">
+  <section class="flex flex-col gap-8">
+    <h1 class="font-serif text-3xl">
       Periode
     </h1>
 
@@ -81,7 +82,7 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
 
     <p
       v-if="error"
-      class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
+      class="km-notice km-notice-error text-sm text-clay"
       role="alert"
     >
       Gagal membaca periode. Coba muat ulang.
@@ -89,7 +90,7 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
 
     <div
       v-else-if="!data || data.periods.length === 0"
-      class="rounded-md border border-line bg-surface p-4"
+      class="km-notice"
     >
       <p class="font-medium">
         Belum ada periode
@@ -101,19 +102,28 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
 
     <ul
       v-else
-      class="flex flex-col gap-3"
+      class="flex flex-col"
     >
       <li
         v-for="period in data.periods"
         :key="period.id"
-        class="flex flex-col gap-3 rounded-md border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 border-b border-line py-4 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
-          <p class="font-medium">
+          <p class="font-serif text-xl">
             {{ monthLabel(period.year_month) }}
           </p>
-          <p class="mt-1 text-sm text-ink-muted">
-            Status: {{ period.status }}
+          <p class="mt-1 flex items-center gap-2 text-sm text-ink-muted">
+            <span
+              class="km-status"
+              :class="period.status === 'published' ? 'km-status-published' : 'km-status-open'"
+            >
+              <span
+                class="km-status-dot"
+                aria-hidden="true"
+              />
+              {{ period.status === 'published' ? 'Terbit' : period.status === 'closed' ? 'Ditutup' : 'Terbuka' }}
+            </span>
             <template v-if="period.snapshot.length > 0">
               · saldo akhir {{ sumSnapshots(period) }}
             </template>
@@ -125,7 +135,7 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
             v-if="period.status === 'open'"
             type="button"
             :disabled="acting !== ''"
-            class="min-h-11 rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50"
+            class="km-btn km-btn-primary"
             @click="act(period.year_month, 'close')"
           >
             Tutup buku
@@ -134,17 +144,11 @@ function sumSnapshots(period: PeriodsResponse['periods'][number]): string {
             v-if="period.status === 'closed'"
             type="button"
             :disabled="acting !== ''"
-            class="min-h-11 rounded-md bg-forest px-4 text-base text-white hover:bg-forest-strong disabled:opacity-50"
+            class="km-btn km-btn-primary"
             @click="act(period.year_month, 'publish')"
           >
             Terbitkan
           </button>
-          <span
-            v-if="period.status === 'published'"
-            class="inline-flex items-center rounded-sm border border-line px-3 text-sm text-brass"
-          >
-            Terbit
-          </span>
         </div>
       </li>
     </ul>
