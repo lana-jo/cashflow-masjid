@@ -1,0 +1,225 @@
+# Catatan Keputusan
+
+Setiap keputusan beserta alasannya, supaya bisa ditinjau ulang tanpa mengulang diskusi. Tanggal: 2026-11-28.
+
+---
+
+## D1. Dana dipisah per akad, dengan modul mustahik zakat
+
+**Keputusan pemilik**: pemisahan ketat + modul mustahik zakat.
+
+**Alasan**: zakat tidak boleh menutup biaya operasional atau bangunan. Kalau semua uang satu kolam, laporan salah secara syariah dan tidak bisa diaudit.
+
+**Konsekuensi**: `funds` dan `categories` terhubung komposit; dana `kind = 'zakat'` tidak boleh punya pengeluaran manual; penyaluran zakat lewat tabel `distributions` yang otomatis membuat transaksi kas.
+
+**Alternatif yang ditolak**: satu kas dengan kategori saja. Lebih cepat, tapi tidak dapat dipertanggungjawabkan per akad.
+
+---
+
+## D2. Dana dan kategori dibuat pengguna, tidak di-hardcode
+
+**Keputusan pemilik**: sediakan pilihan, pengguna yang menentukan.
+
+**Alasan**: setiap masjid punya kebiasaan pencatatan berbeda. Hardcode berarti setiap masjid harus memaksa dirinya masuk ke kategori kita.
+
+**Konsekuensi**: `funds.kind` memisahkan aturan dari nama. Nama bebas diubah; aturan mengikuti `kind`. Seed berisi contoh (Kas Umum, Zakat, Infaq/Sedekah, Wakaf, Pembangunan) yang bisa diedit atau dihapus selama belum punya transaksi.
+
+**Risiko yang diterima**: admin bisa membuat kategori berantakan. Mitigasi: kategori tidak bisa dihapus bila punya transaksi (hanya dinonaktifkan), dan impor tidak pernah membuat kategori otomatis.
+
+---
+
+## D3. Tanda tangan laporan periodik: opsional
+
+**Keputusan pemilik**: opsional.
+
+**Alasan**: sebagian DKM butuh pengesahan ketua, sebagian cukup pengurus bendahara.
+
+**Konsekuensi**: toggle per periode, default mati. Saat aktif, snapshot periode di-hash SHA-256 dan hash ditampilkan di halaman publik. Ini **bukti integritas, bukan sertifikat digital**; tanda tangan PAdES tersertifikasi di luar cakupan.
+
+---
+
+## D4. Dua bahasa: Indonesia (default) dan English
+
+**Keputusan pemilik**: Indonesia dan English.
+
+**Konsekuensi**: `@nuxtjs/i18n` dengan `prefix_except_default`. Nama dana dan kategori punya `name_en` opsional dengan fallback ke `name`. Format uang dan tanggal mengikuti locale. Isi deskripsi transaksi tidak diterjemahkan otomatis; salah terjemahan pada laporan keuangan lebih berbahaya daripada teks Indonesia di halaman Inggris.
+
+---
+
+## D5. Bukti nota tampil publik, dengan kewajiban blur
+
+**Keputusan pemilik**: publik bisa lihat semua bukti.
+
+**Alasan**: transparansi maksimal adalah tujuan utama aplikasi.
+
+**Konsekuensi dan mitigasi**: nota memuat nama donatur dan nomor rekening, sementara sistem juga menyimpan data mustahik. Karena itu:
+
+- Setiap lampiran wajib melewati editor blur di admin sebelum bisa ikut terbit (`redaction_status`).
+- `donor_name` disimpan sebagai kolom privat dan tidak ada di view publik mana pun.
+- Tabel `mustahik` tertutup total untuk anon; NIK terenkripsi.
+- Bucket privat, akses lewat signed URL berumur pendek.
+
+**Yang harus disampaikan ke DKM**: bukti yang sudah terbit sulit ditarik kembali. Hati-hati pada nota yang memuat data pribadi pihak ketiga.
+
+---
+
+## D6. Satu akun admin untuk MVP
+
+**Keputusan pemilik**: satu admin.
+
+**Konsekuensi**: kolom `profiles.role` sudah ada sejak awal, policy RLS sudah memeriksa role, sehingga multi-peran nanti tidak perlu migrasi data. Alur approval tidak dibangun sekarang.
+
+---
+
+## D7. Deploy ke Vercel dan Cloudflare Workers: DIREVISI oleh D17
+
+**Keputusan pemilik saat itu**: dua-duanya.
+
+**Status**: **direvisi**. Target MVP menjadi Vercel saja. Lihat D17 untuk alasan dan batas paket gratis.
+
+**Alasan revisi**: Cloudflare Workers Free dibatasi 10 ms CPU per request (terverifikasi dari dokumentasi resmi). Render SSR Nuxt umumnya 20 sampai 100 ms CPU. Paket gratis tidak cukup, dan syarat anggaran nol dari pemilik membuat paket Paid tidak dapat dipakai.
+
+**Yang tetap berlaku dari keputusan ini**:
+
+- `sharp` bergantung pada native addon, sedangkan `nodejs_compat` di Workers hanya menyediakan API level JavaScript. Jadi `sharp` tidak dijadikan ketergantungan, dan kompresi serta strip EXIF dilakukan di browser. Ini justru lebih baik untuk privasi karena file asli tidak pernah meninggalkan perangkat admin. Preset nitro terverifikasi: `cloudflare_module`.
+- Koneksi Postgres lewat Supavisor (port 6543) di kedua target.
+- Dua preset build dipertahankan di `nuxt.config.ts` (`DEPLOY_TARGET`), supaya pindah ke Cloudflare Paid nanti cukup mengubah variabel.
+
+**Alternatif yang ditolak**: tetap dua target dengan Workers Paid ($5/bulan). Ditolak karena syarat biaya nol.
+
+---
+
+## D8. Impor dari CSV, XLSX, dan Google Sheets; ekspor CSV, XLSX, PDF, JSON
+
+**Keputusan pemilik**: keempat-empatnya.
+
+**Konsekuensi**:
+
+- Impor selalu lewat pemetaan kolom dan pratinjau. Commit atomik. Batch bisa dibatalkan utuh.
+- Impor **tidak** membuat dana atau kategori baru secara otomatis; baris dengan referensi tak dikenal dilaporkan, bukan ditebak.
+- Google Sheets: hanya host `docs.google.com` dengan pola path spreadsheet, tanpa redirect ke host lain, timeout 10 detik, batas 5 MB. Ini pencegahan SSRF, bukan formalitas.
+- CSV ditulis UTF-8 dengan BOM agar Excel lokal membaca rupiah dan tanggal dengan benar.
+- Ekspor JSON penuh adalah janji anti-lock-in.
+
+---
+
+## D9. Semua identitas masjid adalah data, bukan konstanta
+
+**Keputusan turunan** dari "pengguna yang menentukan".
+
+Nama masjid, alamat, logo, rekening, QRIS, nama DKM disimpan di `mosque_settings` dan `bank_accounts`, diisi lewat halaman Pengaturan. Konsekuensi: aplikasi bisa live dengan data kosong dan melengkapi dirinya sendiri tanpa deploy ulang.
+
+---
+
+## D10. Uang sebagai `bigint` rupiah, tanpa desimal
+
+**Alasan**: rupiah tidak memakai sen dalam praktik masjid. `numeric` mengundang kesalahan pembulatan di JavaScript, `float` tidak dapat diterima untuk uang.
+
+**Konsekuensi**: agregasi di SQL, konversi ke `BigInt` di aplikasi, `Number` hanya untuk tampilan setelah nilai aman. Satu modul `shared/money.ts` menangani parse dan format; tidak ada aritmetika uang di komponen.
+
+**Batas**: bila suatu saat butuh pecahan (misalnya bagi hasil dalam persen), itu penambahan fitur, bukan perubahan tipe kolom.
+
+---
+
+## D11. Saldo tidak pernah menjadi kolom yang diedit
+
+**Alasan**: kolom saldo yang bisa diedit adalah sumber selisih kas yang tidak bisa dijelaskan.
+
+**Konsekuensi**: saldo awal dicatat sebagai transaksi `opening`. Koreksi = transaksi koreksi baru atau edit transaksi asal selama periodenya masih terbuka. Snapshot periode dibekukan di `period_fund_snapshots` saat tutup buku, dan halaman publik membaca snapshot, bukan hitung ulang.
+
+---
+
+## D12. Aturan bisnis ditegakkan di database
+
+**Alasan**: aplikasi bisa di-bypass lewat SQL langsung, migrasi, atau bug. Trigger dan constraint tidak.
+
+**Konsekuensi**: B1–B9 di `SPEC.md` §3 adalah trigger/constraint. Biaya: lebih sulit diubah di kemudian hari, dan perlu uji migrasi. Diterima, karena integritas laporan keuangan adalah inti produk ini.
+
+---
+
+## D13. Dokumen spesifikasi ditulis sebelum kode
+
+**Alasan**: keputusan skema yang salah (terutama pemisahan dana) tidak bisa ditambal setelah data masuk. Review DKM lebih murah daripada migrasi data.
+
+**Konsekuensi**: `docs/SPEC.md` jadi acuan; perubahan cakupan dicatat di file ini, bukan hanya di percakapan.
+
+---
+
+## D14. Backup database dijalankan dari GitHub Actions, bukan dari aplikasi
+
+**Konteks temuan**: SPEC versi 0.1 menulis "`pg_dump` harian lewat cron ke object storage". Saat menulis panduan implementasi, ternyata itu tidak dapat dijalankan.
+
+**Alasan**: `pg_dump` adalah biner Postgres. Ia tidak ada di runtime Vercel Functions maupun Cloudflare Workers, dan durasi fungsi serverless tidak cukup untuk dump database penuh. Memaksakannya berarti bergantung pada lapisan kompatibilitas yang tidak menjamin native binary.
+
+**Keputusan**: dump dijalankan di runner GitHub Actions (`ubuntu-latest`, `postgresql-client`), diunggah ke R2/S3, retensi 30 hari. Route `/api/cron/*` hanya untuk tugas ringan dan idempoten.
+
+**Konsekuensi**:
+
+- Backup bergantung pada tiga layanan (GitHub, Supabase, storage). Kegagalan salah satu harus terlihat, jadi perlu alert pada workflow.
+- Batas platform yang harus diingat: Vercel Cron Hobby hanya sekali per hari, presisi ±59 menit.
+- Versi SPEC 0.1 yang menyebut dump dari aplikasi adalah **keliru** dan sudah dikoreksi.
+- Diperkuat oleh D17: Supabase Free **tidak punya backup otomatis sama sekali**, jadi workflow ini bukan pelengkap, melainkan satu-satunya jaring pengaman.
+
+---
+
+## D15. Tanpa Docker, pengembangan database memakai proyek Supabase dev terpisah
+
+**Konteks temuan**: mesin pengembangan tidak memiliki Docker maupun Podman, sehingga `supabase start` (stack lokal) tidak bisa dipakai.
+
+**Keputusan**: mulai dengan proyek Supabase remote khusus dev, migrasi lewat `supabase db push --remote`, lalu pasang Docker sebelum milestone uji RLS.
+
+**Alasan**: uji RLS dan trigger tidak boleh dijalankan pada database produksi, dan tanpa Postgres yang setara, uji itu tidak membuktikan apa pun.
+
+**Konsekuensi**: dua proyek Supabase (dev, prod) dengan kunci berbeda; `.env` dibedakan lewat `.env.local` dan `.env.production`. Beban disiplin lebih tinggi daripada stack lokal, jadi kunci dev tidak boleh pernah dipakai di CI produksi.
+
+**Alternatif yang ditolak**: memakai satu proyek saja. Murah di awal, tapi satu uji yang salah bisa merusak data keuangan nyata.
+
+---
+
+## D16. Versi paket dikunci pada hasil verifikasi registry
+
+**Konteks**: `nuxt` 4.7.0, `@nuxt/ui` 4.13.1, `@nuxtjs/i18n` 10.7.0, `@supabase/supabase-js` 2.119.2, `supabase` CLI 3.1.0, `wrangler` 4.169.0, `vitest` 5.1.2, `@playwright/test` 1.65.1, TypeScript 7.0.2 (npm registry, 2026-11-28).
+
+**Keputusan**: bootstrap memakai versi di atas, tetapi setiap kesesuaian harus dibuktikan dengan `nuxt prepare`, `vue-tsc --noEmit`, dan `pnpm build` di milestone M0. Bila salah satu gagal, turunkan satu mayor dan catat di sini.
+
+**Alasan**: nomor versi terbaru bukan bukti kompatibilitas. `@nuxtjs/i18n` 10 dan `@nuxt/ui` 4 adalah rilis mayor baru yang belum tentu selaras dengan Nuxt 4.7 pada semua kombinasi.
+
+**Catatan**: TypeScript 7 adalah rilis mayor baru; bila `vue-tsc` belum mendukungnya, pakai TypeScript 5.x dan catat penyimpangan.
+
+---
+
+## D17. Target biaya nol: Vercel Hobby saja, backup wajib mandiri
+
+**Keputusan pemilik**: semua layanan harus gratis.
+
+**Verifikasi**: seluruh angka di bawah dibaca dari dokumentasi resmi pada 2026-11-28, bukan dari ingatan. Rincian dan tabel lengkap ada di [FREE-TIER.md](./FREE-TIER.md).
+
+### Temuan yang mengubah keputusan sebelumnya
+
+| Temuan | Sumber | Dampak |
+| --- | --- | --- |
+| Supabase Free **tidak punya backup otomatis maupun PITR** | Supabase pricing | backup mandiri menjadi wajib sejak hari pertama |
+| Supabase Free: DB 500 MB, storage 1 GB, egress 5 GB/bulan | Supabase pricing | foto harus dibatasi dan di-thumbnail |
+| Supabase Free: proyek di-pause setelah 7 hari tanpa aktivitas | Supabase docs | perlu keep-alive harian |
+| Cloudflare Workers Free: **10 ms CPU per request** | Cloudflare limits | SSR Nuxt tidak layak, target Cloudflare dibatalkan |
+| Vercel Hobby: "only for your personal or non-commercial use" | Vercel ToS §4 | masjid nirlaba masuk tafsiran ini, tetapi bukan jaminan |
+| Vercel Hobby: 1 juta invocation, 100 GB transfer | Vercel docs | cukup jauh di atas kebutuhan masjid |
+| R2 Free: 10 GB storage, egress gratis | Cloudflare R2 pricing | cukup untuk dump 30 hari |
+| GitHub Actions: repo publik gratis penuh | GitHub billing docs | CI dan backup tanpa biaya |
+
+### Keputusan
+
+1. **Hosting tunggal: Vercel Hobby.** Preset Cloudflare tetap ada di config tetapi tidak dipakai.
+2. **Backup tiga lapis**: R2 (dump harian dari GitHub Actions), Supabase Storage (foto), dan file ekspor di perangkat bendahara (bulanan).
+3. **Anggaran foto**: maksimum 3 foto per transaksi, thumbnail 30 KB untuk daftar, asli 150 KB hanya saat diklik.
+4. **Export berat di klien**: XLSX dan PDF dibuat di browser untuk menghemat CPU dan egress server.
+
+### Konsekuensi dan risiko yang diterima
+
+- **Risiko Vercel**: klausul non-commercial memberi Vercel hak menonaktifkan deployment. Mitigasi: arsitektur portabel (Nitro dan Postgres standar), backup harian, dan prosedur pindah host dalam satu hari di RUNBOOK.
+- **Log retention Supabase Free hanya 1 hari**, sehingga investigasi insiden lebih sulit. Mitigasi: `audit_logs` di database sendiri, bukan mengandalkan log platform.
+- **Tidak ada custom domain** di Supabase Free. Ini hanya mempengaruhi URL auth email, bukan aplikasi.
+- **Bila suatu saat butuh lebih**: Cloudflare Workers Paid $5/bulan membuka CPU 30 detik. Itu perubahan konfigurasi, bukan penulisan ulang.
+
+**Yang tidak diklaim**: apakah R2 memerlukan metode pembayaran saat aktivasi belum terverifikasi. Periksa saat mendaftar.
+

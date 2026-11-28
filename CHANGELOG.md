@@ -1,0 +1,300 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
+
+Fase saat ini: **dokumen saja**. Belum ada kode, belum ada deployment.
+
+---
+
+## [Unreleased]
+
+Belum ada perubahan setelah 0.4.1.
+
+---
+
+## [0.4.1] - 2026-11-28
+
+Masukan pemilik setelah melihat prototipe: blur "pas", pil "ngapung", dan nav "saat idle tampilkan lagi", kemudian diperjelas menjadi **tampil hanya saat idle**.
+
+### Diubah
+
+- Perilaku nav ditulis ulang: **sembunyi pada setiap scroll ke arah mana pun, tampil hanya setelah idle 600ms**. Sebelumnya ada pengecualian arah naik dan posisi dasar halaman; keduanya dihapus karena membuat modelnya bercabang.
+- `docs/DESIGN.md` §4.6: aturan perilaku ditulis ulang, 600ms sebagai nilai yang diuji, keyboard berbasis `focusin`/`focusout`.
+- `AGENTS.md` §3.5: butir 8 diubah sesuai aturan idle tunggal.
+- `prototypes/floating-nav.html`: enam transaksi contoh ditambahkan agar halaman cukup panjang untuk menguji gulir; skrip dirombak; sisa blok JS lama yang menggantung setelah `</script>` dihapus.
+
+### Ditemukan lewat pengukuran
+
+1. **Tes pertama saya keliru.** Laporan "nav tidak pernah tersembunyi" ternyata karena halaman demo hanya bisa digulir 384px, dan posisi uji memicu aturan "dekat dasar halaman" yang memang menampilkan nav. Halaman demo dipanjangkan dan posisi uji dipindah ke tengah gulir.
+2. **Sisa blok JS terdeteksi sebelum jadi bug nyata.** Setelah penggantian skrip, `new Function()` pada isi `<script>` gagal mengurai karena ada blok lama menggantung setelah `</script>`. Dihapus, parse OK, tag pembuka dan penutup seimbang (masing-masing satu).
+
+### Diverifikasi
+
+**Perilaku idle**, diukur pada 390px dengan Chromium headless:
+
+| Kondisi | Hasil yang diharapkan | Hasil terukur |
+| --- | --- | --- |
+| awal muat | tampil | `shown` |
+| sedang menggulir turun | sembunyi | `hidden` |
+| diam 800ms | tampil | `shown` |
+| menggulir sedikit lalu baca langsung | sembunyi | `hidden` |
+| diam lagi | tampil | `shown` |
+| menggulir naik | sembunyi | `hidden` |
+| diam di dasar halaman | tampil | `shown` |
+
+**Scroll sungguhan** dengan `Input.dispatchMouseEvent` (mouse wheel), bukan `scrollTo` sintetis: sembunyi pada scrollY 300 dan 600, tampil setelah idle 900ms.
+
+**Hit-test sungguhan**: `document.elementFromPoint` di tengah item "Laporan" mengembalikan elemen `<a>` di dalam nav, di koordinat (151, 804). Nav tidak tertutup lapisan lain.
+
+**JS**: `new Function()` parse OK, 1 tag `<script>` dan 1 tag `</script>`.
+
+### Belum diverifikasi
+
+- Perilaku nav saat keyboard HP terbuka, pada perangkat nyata. Pendekatan `focusin`/`focusout` sudah ditulis, tapi belum diuji di Safari iOS.
+- Timer 600ms diuji pada halaman statis; halaman berisi konten asli yang panjangnya berbeda belum diuji.
+- `prefers-reduced-transparency` belum Baseline; fallback `@supports` sudah ada, kombinasi keduanya belum diuji.
+
+---
+
+## [0.4.0] - 2026-11-28
+
+Permintaan pemilik: mobile view memakai bottom navbar yang melayang (floating).
+
+### Ditambahkan
+
+- `prototypes/floating-nav.html`: prototipe nyata navigasi bawah melayang lengkap dengan halaman laporan contoh, nav samping untuk desktop, fallback `@supports`, `prefers-reduced-transparency`, dan `prefers-reduced-motion`.
+- `design-system/keuangan-masjid.md`: token `--nav-surface` `rgba(255,255,255,0.92)`, `--nav-surface-solid` `#FFFFFF`, `--radius-lg` `16px`, dan seksi "Navigasi bawah melayang" berisi nilai properti lengkap.
+- `docs/DESIGN.md` §4.6 ditulis ulang: struktur, perilaku, pengecualian sah, dan tabel larangan.
+
+### Diubah
+
+- Larangan `backdrop-filter` kini punya **satu** pengecualian sempit: navigasi bawah melayang. Sebelumnya dilarang mutlak.
+- Radius 16px diizinkan lewat `--radius-lg`, hanya untuk komponen yang sama. Kartu dan tombol tetap 4px.
+- Larangan dua lapis bayangan dilonggarkan untuk nav, yang butuh satu bayangan rapat dan satu lebar.
+- Checklist rilis naik dari 14 menjadi 16 butir, termasuk aturan nav dan hitung ulang kontras bila opasitas diturunkan.
+
+### Diverifikasi
+
+**Linter desain**: `design-lint.mjs --spacing` pada prototipe, `0 violation(s)`, exit 0. Sebelum perbaikan, 4 pelanggaran spacing (tiga nilai 2px dan satu 232px hardcoded) ditemukan dan diperbaiki menjadi token.
+
+**Kontras terukur** untuk nav 92% putih di atas latar terburuk:
+
+| Latar di belakang nav | Warna efektif | Teks sekunder |
+| --- | --- | --- |
+| `--paper` | `#FFFEFE` | 7,12:1 |
+| Foto abu sedang `#8A8580` | `#F6F5F5` | 6,59:1 |
+| Foto gelap `#4A453F` | `#F1F0F0` | 6,30:1 |
+
+Semua di atas ambang 4,5:1. Turun di bawah opasitas 0,88 berarti harus dihitung ulang.
+
+**Pengukuran DOM nyata** lewat Chrome DevTools Protocol pada 320px, 390px, 768px, dan 1440px:
+
+| Lebar | Nav kiri/kanan | Tinggi | Target sentuh kecil | Teks menempel tepi | Gulir horizontal |
+| --- | --- | --- | --- | --- | --- |
+| 320px | 16/16 | 56px | 0 | 0 | tidak |
+| 390px | 16/16 | 56px | 0 | 0 | tidak |
+| 768px | 40/40 | 56px | 0 | 0 | tidak |
+| 1440px | nav disembunyikan, nav samping aktif | - | - | 0 | tidak |
+
+Di 768px jarak 40px bukan pelanggaran: nav memakai `max-width: 688px` dengan `margin: 0 auto`, jadi jarak mengikuti lebar maksimum, bukan gutter.
+
+**Dua bug ditemukan lewat pengukuran, bukan lewat membaca kode**:
+
+1. Nav tetap tersembunyi saat pengguna berada di dasar halaman, sehingga tab tidak bisa dijangkau. Diperbaiki dengan syarat muncul kembali saat 48px dari dasar. Sesudah perbaikan: `hiddenAfterScroll: false`, `navTransform: none` di 320px dan 390px, dengan jarak 36px antara item terakhir dan nav.
+2. Pengukuran awal melaporkan `shadows: 1` padahal CSS memakai dua bayangan. Penyebabnya pemisah string `'),'` pada `box-shadow`, bukan kesalahan CSS. Diukur ulang secara manual; nilainya dua.
+
+### Belum diverifikasi
+
+- **Tampilan tidak dilihat.** Model ini tidak menerima input gambar, sehingga screenshot yang dirender tidak dapat dibaca. Semua temuan visual di atas berasal dari pengukuran DOM terukur, bukan dari melihat. Siapa pun yang bisa melihat gambar perlu memeriksa `prototypes/floating-nav.html` sebelum prototipe ini dianggap benar secara visual.
+- Perilaku nav saat keyboard HP terbuka belum diuji pada perangkat nyata.
+- Performa `backdrop-filter` pada Android kelas bawah belum diukur.
+- `prefers-reduced-transparency` belum Baseline menurut MDN; fallback `@supports` sudah ada, tapi kombinasi keduanya belum diuji di browser yang mendukung keduanya.
+
+---
+
+## [0.3.1] - 2026-11-28
+
+Pertanyaan pemilik: "mobile first?" Jawabannya belum, lalu kebijakannya ditulis.
+
+### Diubah
+
+- `docs/DESIGN.md`: seksi baru §4 "Mobile first" (§4.0 sampai §4.9), hierarki seksi lama digeser (5 hierarki laporan, 6 aksesibilitas, 7 aset, 8 pemeriksaan, 9 batas).
+- `AGENTS.md`: aturan keras baru §3.5 mobile first (10 aturan), item 8 dan 9 ditambahkan di §6, item 7 di definition of done wajib pemeriksaan lebar HP.
+- `docs/DESIGN.md` §8: pemeriksaan rilis bertambah dari 11 menjadi 14 butir, termasuk 320px sebagai batas bawah wajib, target sentuh 44px, dan larangan `user-scalable=no`.
+
+### Diverifikasi
+
+**Tailwind 4 mobile-first terkonfirmasi** dari dokumentasi resmi: utilitas tanpa prefix berlaku di semua lebar, dan `sm:`, `md:`, `lg:`, `xl:` dikompilasi menjadi `min-width`. Breakpoint: `sm` 640, `md` 768, `lg` 1024, `xl` 1280. Kebijakan mengikuti model ini, bukan mengarang breakpoint sendiri.
+
+### Keputusan yang diambil
+
+1. Tata letak lahir dari HP, desktop adalah perluasan. Alasannya dua pengguna utama: bendahara mencatat sambil memegang uang, jamaah membaca laporan di HP.
+2. `max-md:` dan `max-sm:` dilarang sebagai alat penambalan desktop-first, karena menghasilkan CSS lebih besar dan state yang mudah bentrok.
+3. Tabel transaksi berubah menjadi daftar berlabel di bawah 640px. Nominal tetap elemen paling menonjol.
+4. Navigasi bawah maksimum 4 tujuan berlabel, dengan padding `safe-area-inset-bottom`.
+5. Tombol simpan pada form panjang lengket di bawah layar saat menggulir.
+6. `user-scalable=no` dilarang total.
+
+### Belum diverifikasi
+
+- Target performa §4.8 (3 detik pada 3G lambat) adalah target, belum hasil pengukuran. Ukur dengan Lighthouse pada M4.
+- Tampilan nyata belum ada. Tidak ada halaman yang dirender.
+- Perilaku container query `@container` di Safari iOS belum diuji; sudah didukung sejak Safari 16, tapi ini belum dicek pada perangkat nyata.
+
+---
+
+## [0.3.0] - 2026-11-28
+
+Permintaan pemilik: hindari AI slop pada desain, termasuk ungu, neon, gradien berlebihan, dan klaim berlebihan.
+
+### Ditambahkan
+
+- `design-system/keuangan-masjid.md`: 12 token warna, 3 keluarga font, skala spacing 4px (8 langkah), 3 token radius, plus aturan penggunaan. Semua pasangan warna dihitung rasio kontrasnya dengan rumus WCAG 2.1.
+- `docs/DESIGN.md` (sekitar 200 baris): karakter yang dituju, 5 tabel daftar terlarang (warna, tipografi, tata letak, konten, gerak), aturan per komponen (tombol, tabel angka, kartu saldo, grafik, formulir, keadaan kosong, keadaan galat), hierarki halaman laporan, 9 aturan aksesibilitas, aturan aset visual, 11 langkah pemeriksaan sebelum rilis.
+- `AGENTS.md`: instruksi proyek untuk agen, mencakup aturan keras uang dan integritas data, keamanan, batas paket gratis, anti-slop desain/teks/kode, gaya kerja, definition of done.
+
+### Diverifikasi
+
+**Rasio kontras dihitung, bukan dikira** (WCAG 2.1, latar `--paper` `#FAF7F2`):
+
+| Pasangan | Rasio | Ambang |
+| --- | --- | --- |
+| `--ink` `#1A1815` | 16,58:1 | AAA |
+| `--ink-muted` `#5C574E` | 6,71:1 | AA |
+| `--forest` `#1E4B3C` | 9,24:1 | AAA |
+| `--brass` `#8A6220` | 5,11:1 | AA |
+| `--clay` `#8C3A2B` | 7,13:1 | AAA |
+| putih pada `--forest` | 9,87:1 | AAA |
+
+**Linter desain diuji dua arah.** Halaman probe yang patuh: `0 violation(s)`, exit 0. Halaman probe yang sengaja melanggar: 6 temuan (3 warna di luar token, 1 font di luar stack, 1 spacing di luar skala, 1 warna pada box-shadow), exit 1.
+
+**Batas linter ditemukan dan dicatat**: `design-lint.mjs` tidak menangkap `border-radius` besar, `transition: all`, `backdrop-filter`, maupun gradien. Karena itu `AGENTS.md` §4 dan `DESIGN.md` §7 memakai empat perintah `grep` terpisah untuk hal-hal tersebut, dan menyatakan batas ini eksplisit. Tanpa catatan itu, "linter bersih" akan terbaca sebagai "desain patuh", padahal bukan.
+
+**Ketersediaan font dicek** lewat Google Fonts API: Source Serif 4, Public Sans, Newsreader, IBM Plex Mono, Noto Naskh Arabic semuanya merespons 200.
+
+### Belum diverifikasi
+
+- Apakah Public Sans menyediakan fitur OpenType `tnum`. Bila tidak, ganti ke IBM Plex Sans. Verifikasi di M0 dengan membandingkan lebar digit pada tabel saldo.
+- Tampilan nyata. Belum ada halaman yang dirender. Dokumen ini aturan, bukan bukti render benar.
+- Tema gelap. Belum dirancang; token harus diuji ulang, bukan dibalik otomatis.
+
+---
+
+## [0.2.0] - 2026-11-28
+
+Syarat baru dari pemilik: **semua layanan harus gratis**. Dokumen ditinjau ulang terhadap dokumentasi resmi; tiga keputusan berubah.
+
+### Ditambahkan
+
+- `docs/FREE-TIER.md` (216 baris): batas terverifikasi tiap layanan, stack gratis yang direkomendasikan, mitigasi wajib, alternatif bila risiko Vercel ditolak, dampak ke dokumen lain.
+- `DECISIONS.md` D17: target biaya nol, Vercel Hobby saja, backup mandiri wajib.
+- `IMPLEMENTATION.md` §1.2: konsekuensi syarat gratis, alasan Cloudflare dibatalkan, anggaran storage dan egress.
+- `RUNBOOK.md` §2.1.1: prosedur project pausing dan cara resume.
+- `RUNBOOK.md` §3.5: prosedur bila Vercel menonaktifkan deployment.
+
+### Diubah
+
+- **Target deploy**: dari Vercel + Cloudflare menjadi Vercel Hobby saja. Workers Free dibatasi 10 ms CPU per request, sedangkan SSR Nuxt umumnya 20 sampai 100 ms. Preset `cloudflare_module` tetap ada di config agar pindah ke paket Paid hanya mengubah variabel.
+- **Backup**: tabel di RUNBOOK §2.1 dan IMPLEMENTATION §9 kini menyatakan jelas bahwa Supabase Free tidak punya backup otomatis. Keep-alive harian ditambahkan ke workflow yang sama.
+- **Anggaran foto**: maksimum 3 foto per transaksi, thumbnail 30 KB untuk daftar, asli 150 KB hanya saat diklik.
+- **Uji restore**: dari sekali sebelum serah terima menjadi setiap bulan.
+- **Export berat**: XLSX dan PDF dibuat di klien untuk menghemat CPU dan egress.
+
+### Diverifikasi dari dokumentasi resmi
+
+| Layanan | Temuan |
+| --- | --- |
+| Supabase Free | DB 500 MB, storage 1 GB, egress 5 GB/bulan, **tanpa backup dan PITR**, pause setelah 7 hari idle, restore sampai 1 tahun, log 1 hari |
+| Vercel Hobby | 1 juta invocation, 100 GB transfer, 4 jam CPU, 300 detik durasi fungsi; ToS §4: "only for your personal or non-commercial use" |
+| Cloudflare Workers Free | 100.000 request/hari, **10 ms CPU per request**, 128 MB, 5 cron trigger, 50 subrequest |
+| Cloudflare R2 Free | 10 GB storage, 1 juta Class A, 10 juta Class B, egress gratis |
+| GitHub Actions | repo publik gratis penuh; repo privat Free = $12 kredit/bulan (sekitar 2.000 menit Linux); artifact 500 MB |
+
+### Belum diverifikasi
+
+- Apakah R2 memerlukan metode pembayaran saat aktivasi.
+- Apakah masjid lolos tafsiran "non-commercial" Vercel. Ini tafsiran, bukan jaminan; Vercel menyatakan deployment Hobby dapat dinonaktifkan tanpa pemberitahuan.
+- Apakah 10 ms CPU benar-benar tidak cukup untuk SSR Nuxt pada beban rendah. Angka 20 sampai 100 ms adalah perkiraan berdasarkan karakteristik umum SSR, bukan hasil pengukuran pada aplikasi ini.
+
+---
+
+## [0.1.0] - 2026-11-28
+
+Rilis dokumen perencanaan. Belum ada artefak yang dapat dijalankan.
+
+### Ditambahkan
+
+- `docs/SPEC.md` (398 baris): tujuan dan prinsip desain, model data 10 tabel plus settings dan audit, 9 aturan bisnis yang ditegakkan database (B1–B9), sisi publik 6 halaman, sisi admin 10 halaman, tabel hak akses per peran, RLS, pipeline unggah, i18n ID/EN, impor CSV/XLSX/Google Sheets, ekspor CSV/XLSX/PDF/JSON, arsitektur, backup, fase P0–P2, cakupan yang dikecualikan, 5 pertanyaan terbuka untuk DKM.
+- `docs/DECISIONS.md` (186 baris): 16 keputusan (D1–D16) dengan alasan dan konsekuensi tiap keputusan.
+- `docs/IMPLEMENTATION.md` (385 baris): hasil verifikasi toolchain, opsi pengembangan tanpa Docker, perintah bootstrap, urutan 14 migrasi SQL, kontrak uang `bigint`, guard auth, pipeline unggah, aturan impor, jadwal cron per platform, CI/CD GitHub Actions, strategi uji berlapis, 7 milestone dengan estimasi, definition of done per PR, 6 risiko teknis dengan mitigasi.
+- `docs/RUNBOOK.md` (167 baris): ringkasan tanggung jawab, checklist tutup buku 8 langkah, prosedur backup dan perintah verifikasi, restore database dan foto, 4 skenario insiden, prosedur pergantian pengurus, tabel batas sistem.
+- `.env.example`: 15 nama variabel dibagi tiga kelompok (klien, server saja, CI/backup), tanpa nilai asli.
+
+### Keputusan yang direkam
+
+| # | Keputusan |
+| --- | --- |
+| D1 | Dana dipisah per akad, dengan modul mustahik zakat |
+| D2 | Dana dan kategori dibuat pengguna, tidak di-hardcode |
+| D3 | Tanda tangan laporan periodik opsional, berbasis hash SHA-256 |
+| D4 | Dua bahasa: Indonesia default, English |
+| D5 | Bukti nota tampil publik, wajib blur untuk data pribadi |
+| D6 | Satu akun admin untuk MVP, kolom `role` disiapkan |
+| D7 | Deploy ke Vercel dan Cloudflare Workers |
+| D8 | Impor CSV/XLSX/Sheets, ekspor CSV/XLSX/PDF/JSON |
+| D9 | Identitas masjid adalah data, bukan konstanta kode |
+| D10 | Uang sebagai `bigint` rupiah tanpa desimal |
+| D11 | Saldo tidak pernah menjadi kolom yang diedit |
+| D12 | Aturan bisnis ditegakkan di database, bukan aplikasi |
+| D13 | Spesifikasi ditulis sebelum kode |
+| D14 | Backup dijalankan dari GitHub Actions, bukan aplikasi |
+| D15 | Tanpa Docker, memakai proyek Supabase dev terpisah |
+| D16 | Versi paket dikunci pada hasil verifikasi registry |
+
+### Diperbaiki
+
+- **Klaim `sharp` di Cloudflare.** Versi pertama SPEC menyatakan `sharp` "tidak tersedia". Itu klaim mutlak tanpa dasar. Dokumentasi Cloudflare hanya menyatakan `nodejs_compat` menyediakan API level JavaScript, bukan native addon, dan tidak menyebut `sharp`. Diubah menjadi "tidak diandalkan" beserta alasannya. Desain tidak berubah: kompresi tetap di browser.
+- **Backup lewat cron aplikasi.** Versi pertama SPEC menyebut `pg_dump` harian dari cron Vercel/Cloudflare. Tidak dapat dijalankan: `pg_dump` biner Postgres, tidak ada di runtime serverless maupun Workers, dan durasi fungsi tidak cukup untuk dump penuh. Dipindah ke GitHub Actions; route cron hanya untuk tugas ringan.
+- **Perintah backup storage.** `supabase storage cp` membutuhkan flag `--remote` untuk target proyek hosted. Diverifikasi pada Supabase CLI 3.1.0 dan ditambahkan ke RUNBOOK §2.4.
+- **Em dash di heading.** Lima heading memakai em dash, diganti titik dua. Kelima berkas kini bebas em dash (diverifikasi dengan `grep -c`).
+
+### Diverifikasi
+
+Dijalankan langsung di mesin pengembangan, bukan diasumsikan:
+
+| Alat | Versi |
+| --- | --- |
+| Node.js | 26.12.1 |
+| pnpm | 12.18.0 |
+| Supabase CLI | 3.1.0 |
+| git | 2.53.0 |
+| Docker / Podman | **tidak tersedia** |
+
+Versi paket dari npm registry: `nuxt` 4.7.0, `@nuxt/ui` 4.13.1, `@nuxtjs/i18n` 10.7.0, `@supabase/supabase-js` 2.119.2, `tailwindcss` 4.3.5, `supabase` 3.1.0, `vitest` 5.1.2, `@playwright/test` 1.65.1, `wrangler` 4.169.0, `typescript` 7.0.2.
+
+Batas platform yang dikonfirmasi dari dokumentasi resmi: preset nitro `cloudflare_module` valid dan `cloudflare_durable` sudah deprecated; Vercel Cron paket Hobby hanya sekali per hari dengan presisi ±59 menit; Cloudflare Cron memakai UTC dengan penomoran hari 1 = Minggu.
+
+### Belum diverifikasi
+
+Ditulis eksplisit agar tidak diklaim sebagai selesai:
+
+- Kesesuaian `@nuxtjs/i18n` 10 dan `@nuxt/ui` 4 dengan Nuxt 4.7. Bukti pertama baru ada setelah `nuxt prepare`, `vue-tsc --noEmit`, dan `pnpm build` di M0.
+- Dukungan `vue-tsc` terhadap TypeScript 7.
+- Apakah `sharp` benar-benar gagal di Cloudflare Workers. Tidak diuji, hanya dihindari berdasarkan dokumentasi.
+- Performa kompresi gambar di browser pada perangkat Android kelas bawah.
+- Perkiraan waktu 11 jam untuk P0. Itu estimasi, bukan hasil pengukuran.
+
+### Catatan kompatibilitas
+
+Belum ada. Tidak ada kode, tidak ada API, tidak ada skema yang terpasang.
+
+---
+
+## Rencana versi berikutnya
+
+| Versi | Isi |
+| --- | --- |
+| 0.5.0 | M0–M1: bootstrap Nuxt, skema migrasi 01–09, uji aturan B1–B6 |
+| 0.6.0 | M2–M4: auth admin, CRUD transaksi, tutup buku, laporan publik ID/EN |
+| 0.7.0 | M5: mustahik, penyaluran zakat, impor dan ekspor |
+| 1.0.0 | M6: hardening, uji RLS lengkap, backup teruji, serah terima |

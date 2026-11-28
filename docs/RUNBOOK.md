@@ -1,0 +1,196 @@
+# Runbook Operasional
+
+Prosedur yang dijalankan manusia saat sistem sudah live. Setiap langkah punya perintah atau tempat yang jelas.
+Versi: 0.1 · 2026-11-28
+
+---
+
+## 0. Ringkasan tanggung jawab
+
+| Tugas | Frekuensi | Pelaksana |
+| --- | --- | --- |
+| Input transaksi harian | setiap hari ada uang masuk/keluar | bendahara |
+| Lengkapi lampiran transaksi > 1 juta | sebelum tutup buku | bendahara |
+| Tutup buku bulan lalu | tanggal 1–5 bulan berikutnya | bendahara |
+| Publish laporan | setelah tutup buku | bendahara (atau ketua bila multi-peran aktif) |
+| Ekspor penuh dan simpan di luar sistem | akhir bulan | bendahara |
+| Cek status backup | bulanan | pengelola teknis |
+| Uji restore | sekali sebelum serah terima, lalu tiap 6 bulan | pengelola teknis |
+| Rotasi kunci | saat ada pergantian pengurus atau dugaan kebocoran | pengelola teknis |
+
+---
+
+## 1. Checklist tutup buku bulanan
+
+Jalankan berurutan. Jangan lompat ke publish sebelum poin 4 bersih.
+
+1. **Periksa draft.** Admin → Dasbor → kartu "Transaksi draft". Semua harus `published` atau dihapus.
+2. **Periksa lampiran.** Filter transaksi bulan itu dengan `redaction_status = 'pending'`. Setiap lampiran wajib diblur atau ditandai `no_pii` sebelum terbit.
+3. **Cocokkan kas fisik.** Bandingkan saldo per dana di aplikasi dengan uang di kotak amal dan rekening bank. Selisih dicatat sebagai transaksi koreksi **sebelum** tutup buku, dengan keterangan yang jelas.
+4. **Periksa penyaluran zakat.** Total pengeluaran dana zakat harus sama dengan total `distributions` bulan itu. Kalau berbeda, ada transaksi yang salah dana.
+5. **Tutup buku.** Admin → Periode → pilih bulan → "Tutup Buku". Sistem membuat snapshot per dana dan mengunci transaksi.
+6. **Pratinjau laporan.** Buka halaman laporan sebagai publik (mode incognito). Periksa angka saldo awal, total masuk, total keluar, saldo akhir.
+7. **Publish.** Setelah yakin. Ini terkunci permanen.
+8. **Ekspor dan arsipkan.** Admin → Ekspor → CSV + XLSX + JSON. Simpan di dua tempat berbeda (misalnya Google Drive DKM dan flashdisk bendahara).
+
+Bila langkah 3 menemukan selisih yang belum bisa dijelaskan: **jangan tutup buku**. Periode terbuka lebih baik daripada laporan salah.
+
+---
+
+## 2. Backup
+
+### 2.1 Yang berjalan otomatis
+
+| Sumber | Isi | Retensi | Tempat memeriksa |
+| --- | --- | --- | --- |
+| **GitHub Actions `backup.yml`** | `pg_dump -Fc` ke R2 | 30 hari | tab Actions, workflow `backup` |
+| GitHub Actions `backup.yml` (keep-alive) | `select 1` harian, mencegah project pausing | tidak berlaku | log workflow |
+| Storage bucket Supabase | foto bukti | tidak dihapus otomatis | Dashboard → Storage |
+| **Supabase backup otomatis** | **tidak ada pada paket Free** | tidak berlaku | tidak tersedia |
+
+**Penting:** pada Supabase Free tidak ada backup dari platform, tidak ada PITR. Satu-satunya salinan database adalah dump di R2 dan ekspor bulanan bendahara. Kalau workflow `backup` gagal berhari-hari tanpa disadari, sistem ini tidak punya jaring pengaman.
+
+`pg_dump` **tidak** dijalankan dari aplikasi. Ia berjalan di runner GitHub Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md) §4.1 untuk workflow lengkap.
+
+### 2.1.1 Peringatan project pausing
+
+Supabase Free mem-pause proyek setelah 7 hari tanpa aktivitas database. Keep-alive harian di workflow `backup` mencegahnya. Bila tetap ter-pause:
+
+1. Anda menerima email peringatan sekitar seminggu sebelumnya, lalu email konfirmasi pause.
+2. Buka dashboard Supabase → organisation → proyek paused → **Resume project**.
+3. Data dan konfigurasi kembali utuh. Batas restore adalah 1 tahun sejak pause.
+
+Bila keep-alive dimatikan, situs akan mati setelah seminggu. Ini bukan kegagalan yang bisa diabaikan.
+
+### 2.2 Cek bulanan
+
+```bash
+# daftar arsip terbaru di bucket backup (contoh dengan aws cli + endpoint R2)
+aws s3 ls s3://masjid-backup/db/ --endpoint-url "$BACKUP_S3_ENDPOINT" | tail -5
+```
+
+Yang diperiksa: ada arsip untuk setiap hari dalam 7 hari terakhir, ukuran tidak nol, ukuran tidak turun drastis dibanding minggu sebelumnya.
+
+### 2.3 Restore database
+
+Latihan wajib. Lakukan **setiap bulan**, bukan sekali sebelum serah terima, karena dump yang tidak pernah diuji restore adalah asumsi, bukan backup. Target: proyek Supabase **dev**, bukan produksi.
+
+```bash
+# 1. unduh arsip
+aws s3 cp s3://masjid-backup/db/2026-11-30.dump ./restore-test.dump \
+  --endpoint-url "$BACKUP_S3_ENDPOINT"
+
+# 2. siapkan database target kosong (proyek dev Supabase)
+export TARGET="postgresql://postgres:$DEV_DB_PASSWORD@db.$DEV_PROJECT_REF.supabase.co:5432/postgres"
+
+# 3. restore
+pg_restore --clean --if-exists --no-owner --no-privileges -d "$TARGET" ./restore-test.dump
+
+# 4. verifikasi angka
+psql "$TARGET" -c "select count(*) from transactions where deleted_at is null;"
+psql "$TARGET" -c "select sum(amount) from transactions where type='income' and status='published';"
+```
+
+Bandingkan hasil langkah 4 dengan angka di halaman publik. Kalau berbeda, backup rusak atau restore tidak lengkap: **jangan** menganggap backup sehat.
+
+### 2.4 Restore foto
+
+Foto berada di Supabase Storage. Backup independen hanya tersedia bila `BACKUP_S3_*` juga menyinkronkan bucket. Bila belum, minimal jalankan sekali sebulan:
+
+```bash
+# butuh proyek sudah di-link (supabase link) dan SUPABASE_ACCESS_TOKEN di environment
+supabase storage cp -r ss:///receipts ./backup-receipts-$(date +%F) --remote
+```
+
+Simpan di tempat terpisah dari database. Tanpa foto, bukti transaksi hilang meski angka masih ada.
+
+---
+
+## 3. Insiden
+
+### 3.1 Kunci `service_role` diduga bocor
+
+Urutan, jangan dibalik:
+
+1. **Rotasi segera**: Supabase Dashboard → Settings → API → Reset `service_role` JWT secret.
+2. Perbarui secret di Vercel dan Cloudflare, lalu redeploy.
+3. Periksa `audit_logs` untuk aktivitas tidak wajar sejak waktu dugaan kebocoran.
+4. Periksa log akses Storage untuk unduhan massal.
+5. Ganti password admin dan aktifkan 2FA pada akun Supabase pemilik proyek.
+6. Catat kejadian di `docs/INCIDENTS.md` (buat bila belum ada): waktu, temuan, tindakan.
+
+`service_role` melewati RLS sepenuhnya. Kebocoran kunci ini setara akses penuh ke database.
+
+### 3.2 Akun admin tidak bisa masuk
+
+1. Reset password lewat Supabase Dashboard → Authentication → Users.
+2. Bila `profiles.is_active = false`, aktifkan kembali lewat SQL:
+   ```sql
+   update profiles set is_active = true where id = '<uuid>';
+   ```
+3. Bila akun terhapus, buat ulang lewat dashboard lalu jalankan:
+   ```sql
+   insert into profiles (id, role, is_active, full_name)
+   values ('<uuid-dari-auth-users>', 'admin', true, '<nama>')
+   on conflict (id) do update set role = 'admin', is_active = true;
+   ```
+
+### 3.3 Laporan terbit salah
+
+Ini yang paling mahal, karena laporan sudah publik.
+
+1. **Jangan** edit data langsung di database. Itu merusak audit trail dan membuat snapshot tidak bisa direkonsiliasi.
+2. Batalkan publish periode (admin), perbaiki data, tutup buku ulang, publish ulang.
+3. `signature_hash` akan berubah. Catat alasan perubahan pada kolom `periods.notes` supaya pembaca tahu kapan dan mengapa laporan direvisi.
+4. Umumkan revisi ke jamaah lewat kanal resmi masjid. Transparansi soal koreksi justru menambah kepercayaan.
+
+### 3.4 Situs down
+
+1. Cek status Supabase dan Vercel.
+2. Cek halaman `/api/health` (dibuat di M4) yang melaporkan koneksi DB dan storage.
+3. Bila penyedia bermasalah: aktifkan mode maintenance statis. Laporan bulan terakhir tetap bisa disajikan dari cache/CDN.
+4. Data tetap aman selama database hidup; aplikasi mati tidak menghilangkan angka.
+5. Bila proyek Supabase ter-pause karena keep-alive mati, lihat §2.1.1.
+
+### 3.5 Vercel menonaktifkan deployment
+
+Vercel Hobby dibatasi untuk penggunaan non-commercial, dan Vercel menyatakan deployment pada paket Hobby dapat dinonaktifkan tanpa pemberitahuan. Bila ini terjadi:
+
+1. Unduh arsip terbaru dari R2, atau minta ekspor dari dashboard Supabase bila masih bisa diakses.
+2. Deploy ke target lain yang sudah disiapkan: Vercel akun lain, Cloudflare Workers Paid ($5/bulan), atau VPS.
+3. Karena aplikasi memakai Nitro dan Postgres standar, yang berubah hanya variabel environment dan preset build.
+4. Sampaikan ke jamaah bahwa laporan tetap tersedia, dengan tautan baru.
+
+Latihan pindah host sebaiknya dilakukan sekali sebelum serah terima, diukur apakah benar selesai dalam satu hari.
+
+---
+
+## 4. Pergantian pengurus
+
+Saat bendahara berganti:
+
+1. Buat akun baru untuk pengurus baru (email + password sementara).
+2. Set `profiles.role` yang sesuai.
+3. Nonaktifkan akun lama: `update profiles set is_active = false where id = '<uuid-lama>';` **Jangan hapus**, karena `audit_logs.actor_id` harus tetap bisa ditelusuri.
+4. Serahkan arsip ekspor bulanan dan akses ke tempat penyimpanan backup.
+5. Rotasi `service_role` hanya bila pengurus lama memegang akses teknis ke secret.
+
+---
+
+## 5. Batas yang perlu diketahui pengurus
+
+Ditulis agar tidak ada ekspektasi salah:
+
+| Hal | Kenyataan |
+| --- | --- |
+| Laporan yang sudah publish | tidak bisa dihapus, hanya bisa direvisi dengan jejak |
+| Zakat | tidak bisa dikeluarkan lewat form pengeluaran biasa, harus lewat penyaluran |
+| Backup platform | **tidak ada** pada Supabase Free; dump harian ke R2 adalah satu-satunya salinan otomatis |
+| Project pausing | proyek Free di-pause setelah 7 hari tanpa aktivitas; keep-alive harian wajib hidup |
+| Log | hanya tersimpan 1 hari pada paket Free, sehingga `audit_logs` di database yang jadi rujukan |
+| Batas Vercel Hobby | hanya untuk penggunaan non-commercial, dan deployment dapat dinonaktifkan tanpa pemberitahuan |
+| Saldo | tidak bisa diketik manual, selalu hasil hitung |
+| Foto asli | tidak disimpan, hanya versi WebP yang sudah dikompres di browser |
+| Nomor rekening donatur di nota | wajib diblur manual, sistem tidak mendeteksi otomatis |
+| Backup | bergantung pada GitHub Actions dan R2; kalau keduanya berhenti, yang tersisa hanya ekspor bulanan di perangkat bendahara |
+| Multi-masjid | tidak didukung; satu deployment untuk satu masjid |
