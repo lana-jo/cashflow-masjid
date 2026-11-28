@@ -2,6 +2,7 @@
 // Dasbor admin: yang perlu perhatian bendahara hari ini. Angka perhatian
 // (draft, lampiran) tampil sebagai angka besar, bukan kartu kecil berjejer.
 import { formatIDR } from '~~/shared/money'
+import { formatYearMonth } from '~~/shared/year-month'
 definePageMeta({ layout: 'admin' })
 
 interface DashboardResponse {
@@ -27,12 +28,7 @@ function amount(value: string): string {
 }
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat('id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonth(ym, 'id-ID')
 }
 </script>
 

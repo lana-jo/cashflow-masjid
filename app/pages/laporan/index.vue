@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Daftar periode yang sudah terbit, terbaru dulu. Bulan adalah tautan;
 // catatan periode tampil di bawah nama bulan, bukan di kartu terpisah.
+import { formatYearMonth } from '~~/shared/year-month'
+
 interface PeriodsResponse {
   periods: Array<{
     year_month: string
@@ -16,12 +18,7 @@ const { data, error } = await useFetch<PeriodsResponse>('/api/public/report')
 useHead({ title: () => t('nav.report') })
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonth(ym, locale.value === 'en' ? 'en-US' : 'id-ID')
 }
 </script>
 

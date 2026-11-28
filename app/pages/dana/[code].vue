@@ -2,6 +2,7 @@
 // Halaman per dana: saldo besar, grafik 12 bulan, dan riwayat bulanan.
 // Angka dari view publik; bila database belum diisi, tampil keadaan kosong.
 import { formatIDR } from '~~/shared/money'
+import { formatYearMonth } from '~~/shared/year-month'
 
 interface FundResponse {
   fund: {
@@ -55,12 +56,7 @@ function amount(value: string): string {
 }
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonth(ym, locale.value === 'en' ? 'en-US' : 'id-ID')
 }
 </script>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatIDR } from '~~/shared/money'
+import { formatYearMonth } from '~~/shared/year-month'
 definePageMeta({ layout: 'admin' })
 
 // Daftar periode untuk tutup buku dan publikasi. Status dibedakan
@@ -48,12 +49,7 @@ async function act(yearMonth: string, action: 'close' | 'publish') {
 }
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat('id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonth(ym, 'id-ID')
 }
 
 function sumSnapshots(period: PeriodsResponse['periods'][number]): string {

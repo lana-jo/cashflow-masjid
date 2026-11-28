@@ -4,6 +4,7 @@
 // kuat, judul kedua. Dicetak dari snapshot close_period(), bukan hitung
 // ulang, sehingga angka yang terbit tidak berubah.
 import { formatIDR } from '~~/shared/money'
+import { formatYearMonth } from '~~/shared/year-month'
 interface ReportResponse {
   month?: string
   funds: Array<{
@@ -46,12 +47,7 @@ function amount(value: string): string {
 }
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonth(ym, locale.value === 'en' ? 'en-US' : 'id-ID')
 }
 
 const totalIncome = computed(() =>

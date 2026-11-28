@@ -3,6 +3,7 @@
 // Tanpa pustaka grafik (DESIGN §4.8). Tabel alternatif disediakan untuk
 // pembaca layar dan bila SVG tidak ter-render.
 import { formatIDR } from '~~/shared/money'
+import { formatYearMonthShort } from '~~/shared/year-month'
 
 interface HistoryRow {
   year_month: string
@@ -45,11 +46,7 @@ const path = computed(() =>
 )
 
 function monthLabel(ym: string): string {
-  const date = new Date(`${ym}-01T00:00:00Z`)
-  return new Intl.DateTimeFormat(props.locale === 'en' ? 'en-US' : 'id-ID', {
-    month: 'short',
-    timeZone: 'UTC'
-  }).format(date)
+  return formatYearMonthShort(ym, props.locale === 'en' ? 'en-US' : 'id-ID')
 }
 
 function amount(value: string): string {

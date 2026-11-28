@@ -5,12 +5,16 @@
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const switchLocalePath = useSwitchLocalePath()
+const route = useRoute()
+
+// path tanpa prefix locale, untuk menentukan item aktif di nav bawah
+const activePath = computed(() => route.path.replace(/^\/en(?=\/|$)/, '') || '/')
 
 const navItems = computed(() => [
-  { to: localePath('/'), icon: 'home' as const, label: t('nav.home') },
-  { to: localePath('/laporan'), icon: 'report' as const, label: t('nav.report') },
-  { to: localePath('/transaksi'), icon: 'ledger' as const, label: t('nav.transactions') },
-  { to: localePath('/donasi'), icon: 'donate' as const, label: t('nav.donate') }
+  { to: localePath('/'), icon: 'home' as const, label: t('nav.home'), active: activePath.value === '/' },
+  { to: localePath('/laporan'), icon: 'report' as const, label: t('nav.report'), active: activePath.value.startsWith('/laporan') },
+  { to: localePath('/transaksi'), icon: 'ledger' as const, label: t('nav.transactions'), active: activePath.value === '/transaksi' },
+  { to: localePath('/donasi'), icon: 'donate' as const, label: t('nav.donate'), active: activePath.value === '/donasi' }
 ])
 
 const switchTarget = computed(() => switchLocalePath(locale.value === 'id' ? 'en' : 'id'))
@@ -99,6 +103,6 @@ const switchTarget = computed(() => switchLocalePath(locale.value === 'id' ? 'en
       <slot />
     </main>
 
-    <FloatingNav />
+    <FloatingNav :items="navItems" />
   </div>
 </template>
