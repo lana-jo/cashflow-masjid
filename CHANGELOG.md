@@ -8,7 +8,45 @@ Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai k
 
 ## [Unreleased]
 
-Belum ada perubahan setelah 1.1.0.
+Belum ada perubahan setelah 1.2.0.
+
+---
+
+## [1.2.0] - 2026-11-29
+
+M4 lanjutan: halaman transaksi publik dan donasi.
+
+### Ditambahkan
+
+| Berkas | Isi |
+| --- | --- |
+| `server/api/public/transactions.get.ts` | ledger terbit, filter dana/bulan, pagination |
+| `server/api/public/donate.get.ts` | rekening aktif + kontak DKM |
+| `app/pages/transaksi.vue` | ledger publik, filter dana, daftar berlabel di seluler |
+| `app/pages/donasi.vue` | rekening dengan tombol salin, kontak |
+| `tests/server/ledger-query.test.ts` | 5 uji batas bulan |
+
+### Diperbaiki
+
+1. **Rute `/transaksi` 404.** Halaman dinamai `transactions.vue`, menghasilkan `/transactions`, padahal SPEC §4 menetapkan `/transaksi`. Diganti nama.
+2. **Keadaan "belum dikonfigurasi" tampil sebagai galat.** Env Supabase kosong memunculkan 503 dan halaman menyarankan "coba muat ulang", padahal itu bukan kerusakan. Kini 503 ditampilkan sebagai keadaan kosong dengan satu aksi.
+3. **`nextMonth` bisa menghasilkan `undefined`.** Index array tanpa guard; kini angka divalidasi, format rusak dikembalikan apa adanya supaya filter tidak cocok.
+
+### Diverifikasi
+
+| Perintah | Hasil nyata |
+| --- | --- |
+| `pnpm test` | 87 lulus |
+| `pnpm exec vue-tsc --build --force` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm build` | sukses, 11,3 detik |
+| `nuxt preview`: `/transaksi`, `/donasi`, `/en/*` | 200 semua, teks sesuai bahasa, keadaan kosong benar |
+
+### Belum diverifikasi
+
+1. **Ledger belum pernah menampilkan data nyata** (menunggu Supabase).
+2. **Tombol salin rekening belum diuji di perangkat nyata.** Clipboard API butuh HTTPS atau localhost.
+3. **Grafik 12 bulan, halaman `/dana/[code]`, `/galeri`, dan mustahik** belum ada (P1).
 
 ---
 

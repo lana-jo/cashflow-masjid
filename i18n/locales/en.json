@@ -2,7 +2,8 @@
   "nav": {
     "home": "Home",
     "report": "Reports",
-    "donate": "Donate"
+    "donate": "Donate",
+    "transactions": "Transactions"
   },
   "home": {
     "title": "Financial Report",
@@ -26,5 +27,33 @@
   "balances": {
     "empty": "No published reports",
     "empty_hint": "Balances appear after the treasurer closes the first book."
+  },
+  "ledger": {
+    "subtitle": "All published transactions, per fund",
+    "filter_fund": "Filter fund",
+    "all_funds": "All funds",
+    "unavailable": "The transaction list is not available right now. Please try reloading in a moment.",
+    "empty": "No published transactions",
+    "empty_hint": "Transactions appear once the treasurer publishes them.",
+    "caption": "Published transactions",
+    "date": "Date",
+    "fund": "Fund",
+    "category": "Category",
+    "description": "Description",
+    "amount": "Amount",
+    "type_income": "In",
+    "type_expense": "Out",
+    "type_opening": "Opening",
+    "type_transfer_in": "Transfer in",
+    "type_transfer_out": "Transfer out",
+    "shown": "Showing {shown} of {total} transactions"
+  },
+  "donate": {
+    "unavailable": "Donation information is not available right now. Please try reloading in a moment.",
+    "empty": "Donation accounts are not set up yet",
+    "empty_hint": "Account numbers appear once they are filled in on the Settings page.",
+    "copy": "Copy number",
+    "copied": "Copied",
+    "chair": "DKM: {name}"
   }
 }

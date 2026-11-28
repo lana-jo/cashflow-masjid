@@ -18,6 +18,11 @@ interface BalancesResponse {
 }
 
 const { t, locale } = useI18n()
+
+const notConfigured = computed(() => {
+  const cause = error.value as { statusCode?: number } | null
+  return cause?.statusCode === 503
+})
 </script>
 
 <template>
@@ -31,8 +36,20 @@ const { t, locale } = useI18n()
       </p>
     </header>
 
+    <div
+      v-if="notConfigured"
+      class="rounded-md border border-line bg-surface p-4"
+    >
+      <p class="font-medium">
+        {{ t('balances.empty') }}
+      </p>
+      <p class="mt-1 text-sm text-ink-muted">
+        {{ t('balances.empty_hint') }}
+      </p>
+    </div>
+
     <p
-      v-if="error"
+      v-else-if="error"
       class="rounded-md border border-clay bg-surface p-4 text-sm text-clay"
       role="alert"
     >

@@ -2,7 +2,8 @@
   "nav": {
     "home": "Beranda",
     "report": "Laporan",
-    "donate": "Donasi"
+    "donate": "Donasi",
+    "transactions": "Transaksi"
   },
   "home": {
     "title": "Laporan Keuangan",
@@ -26,5 +27,33 @@
   "balances": {
     "empty": "Belum ada laporan terbit",
     "empty_hint": "Saldo akan tampil setelah bendahara menutup buku pertama."
+  },
+  "ledger": {
+    "subtitle": "Semua transaksi yang sudah terbit, per dana",
+    "filter_fund": "Saring dana",
+    "all_funds": "Semua dana",
+    "unavailable": "Daftar transaksi belum tersedia. Coba muat ulang beberapa saat lagi.",
+    "empty": "Belum ada transaksi terbit",
+    "empty_hint": "Transaksi tampil setelah diterbitkan bendahara.",
+    "caption": "Daftar transaksi terbit",
+    "date": "Tanggal",
+    "fund": "Dana",
+    "category": "Kategori",
+    "description": "Keterangan",
+    "amount": "Nominal",
+    "type_income": "Masuk",
+    "type_expense": "Keluar",
+    "type_opening": "Saldo awal",
+    "type_transfer_in": "Transfer masuk",
+    "type_transfer_out": "Transfer keluar",
+    "shown": "Menampilkan {shown} dari {total} transaksi"
+  },
+  "donate": {
+    "unavailable": "Informasi donasi belum tersedia. Coba muat ulang beberapa saat lagi.",
+    "empty": "Rekening donasi belum diisi",
+    "empty_hint": "Nomor rekening akan tampil setelah diisi di halaman Pengaturan.",
+    "copy": "Salin nomor",
+    "copied": "Tersalin",
+    "chair": "DKM: {name}"
   }
 }
