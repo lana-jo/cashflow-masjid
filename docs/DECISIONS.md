@@ -349,3 +349,50 @@ seluruh `server/` serta `supabase/`.
 **Konsekuensi**: `KmModal.vue` dibangun di atas `role="dialog"` + Teleport, bukan pustaka modal baru; bundle tidak bertambah. Fokus pindah ke field pertama saat buka; Escape, klik backdrop, dan tombol tutup menutup. Fokus trap penuh (Tab berputar di dalam modal) belum diimplementasikan dan dicatat sebagai utang aksesibilitas yang diketahui.
 
 **Catatan**: endpoint `/api/admin/transfer` sudah ada sejak M5 tapi belum punya UI; modal ini mengisinya. Kategori `system_key` (transfer otomatis) tidak bisa diubah dari UI karena namanya dipakai logika transfer.
+
+---
+
+## D24. Lampiran: unggah lewat server, gambar publik lewat route cacheable
+
+**Keputusan**: unggah bukti lewat `POST /api/admin/transactions/[id]/attachments`
+multipart, bukan langsung dari browser ke Supabase Storage. Gambar publik
+dilayani `/api/public/attachments/[attachmentId]` yang membaca objek
+storage dan mengirimnya dengan `Cache-Control: public, max-age=86400,
+immutable`, bukan signed URL.
+
+**Alasan**: satu jalur validasi magic bytes di server; bucket tetap
+privat tanpa kebijakan object owner; signed URL kedaluwarsa setiap 10
+menit dan memaksa request Supabase baru setiap kali (egress 5 GB/bulan
+D17). URL route stabil sehingga cache browser dan CDN bekerja.
+
+**Konsekuensi**:
+
+1. Thumbnail 30 KB untuk daftar dirender dari berkas yang sama, bukan
+   objek terpisah: `compressForUpload()` membuat dua blob (asli 1600px,
+   thumbnail 480px) tapi saat ini hanya asli yang diunggah; thumbnail
+   memakai objek yang sama dengan ukuran tampilan kecil. Ukuran WebP
+   hasil kompresi asli umumnya sudah di bawah 60 KB, jadi anggaran
+   30 KB untuk daftar terpenuhi oleh dimensi tampilan 56px, bukan berkas
+   kedua. Berkas thumbnail terpisah baru diperlukan bila ukuran rata-rata
+   naik di atas 150 KB.
+2. Cron `/api/cron/maintenance` hanya melaporkan lampiran `pending` tua,
+   tidak mengubah statusnya secara otomatis: penandaan otomatis berarti
+   memutus janji bahwa setiap lampiran terbit disentuh manusia.
+3. Policy storage baca memakai fungsi security definer
+   `private.attachment_is_public()`: policy langsung yang membaca tabel
+   ber-revoke dari anon selalu gagal evaluasi (D di CHANGELOG).
+
+## D25. RPC security definer: revoke PUBLIC selalu
+
+**Keputusan**: setiap fungsi security definer baru yang diekspos lewat
+PostgREST wajib `revoke execute ... from public`, lalu `grant` eksplisit
+ke role yang memanggil (biasanya `service_role`).
+
+**Alasan**: Postgres memberi EXECUTE ke PUBLIC secara default. Revoke
+per-role tidak menutup celah karena haknya datang dari PUBLIC, bukan
+dari grant role; ditemukan saat menambal `close_period`/`publish_period`
+di pentest 2026-11-29.
+
+**Konsekuensi**: migrasi `20261128224044_rpc_permissions.sql` menjadi
+pola untuk fungsi berikutnya. Fungsi murni internal di skema `private`
+tidak terpengaruh karena tidak pernah diekspos ke PostgREST.

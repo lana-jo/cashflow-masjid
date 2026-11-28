@@ -31,18 +31,22 @@ export default defineEventHandler(async (event) => {
   if (balanceResult.error) {
     // PGTXT: kode galat Postgres untuk "tidak ada baris".
     const notFound = balanceResult.error.code === 'PGRST116'
+    if (!notFound) {
+      console.error(`[public/funds/${code}]`, balanceResult.error.message)
+    }
     throw createError({
       statusCode: notFound ? 404 : 500,
       statusMessage: notFound
         ? `Dana ${code} tidak ditemukan atau belum aktif`
-        : `Gagal membaca dana: ${balanceResult.error.message}`
+        : 'Gagal memuat dana. Coba beberapa saat lagi.'
     })
   }
 
   if (historyResult.error) {
+    console.error(`[public/funds/${code}]`, historyResult.error.message)
     throw createError({
       statusCode: 500,
-      statusMessage: `Gagal membaca riwayat: ${historyResult.error.message}`
+      statusMessage: 'Gagal memuat riwayat dana. Coba beberapa saat lagi.'
     })
   }
 

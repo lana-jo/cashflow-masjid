@@ -14,6 +14,7 @@ interface LedgerRow {
   occurred_on: string
   description: string
   method: string | null
+  attachmentIds?: string[]
 }
 
 interface LedgerResponse {
@@ -191,6 +192,29 @@ function dayLabel(value: string): string {
         <p class="mt-1 text-xs text-stone">
           {{ row.fund_code }} · {{ typeLabel[row.type] ?? row.type }}{{ row.method ? ` · ${row.method}` : '' }}
         </p>
+        <!-- Bukti: thumbnail kecil, asli saat diklik. Tidak ada lampiran
+             yang tampil bila bendahara belum menyelesaikan redaksi. -->
+        <div
+          v-if="row.attachmentIds?.length"
+          class="mt-2 flex gap-2"
+        >
+          <a
+            v-for="attachmentId in row.attachmentIds"
+            :key="attachmentId"
+            :href="`/api/public/attachments/${attachmentId}`"
+            target="_blank"
+            rel="noopener"
+            class="block h-14 w-14 shrink-0"
+            :aria-label="t('ledger.receipt')"
+          >
+            <img
+              :src="`/api/public/attachments/${attachmentId}`"
+              :alt="t('ledger.receipt')"
+              class="h-14 w-14 object-cover"
+              loading="lazy"
+            >
+          </a>
+        </div>
       </li>
     </ul>
 
@@ -219,7 +243,30 @@ function dayLabel(value: string): string {
           <td class="py-2.5 pr-4">{{ dayLabel(row.occurred_on) }}</td>
           <td class="py-2.5 pr-4">{{ row.fund_code }}</td>
           <td class="py-2.5 pr-4">{{ categoryLabel(row) }}</td>
-          <td class="py-2.5 pr-4">{{ row.description || '-' }}</td>
+          <td class="py-2.5 pr-4">
+            {{ row.description || '-' }}
+            <div
+              v-if="row.attachmentIds?.length"
+              class="mt-1 flex gap-2"
+            >
+              <a
+                v-for="attachmentId in row.attachmentIds"
+                :key="attachmentId"
+                :href="`/api/public/attachments/${attachmentId}`"
+                target="_blank"
+                rel="noopener"
+                class="block h-12 w-12"
+                :aria-label="t('ledger.receipt')"
+              >
+                <img
+                  :src="`/api/public/attachments/${attachmentId}`"
+                  :alt="t('ledger.receipt')"
+                  class="h-12 w-12 object-cover"
+                  loading="lazy"
+                >
+              </a>
+            </div>
+          </td>
           <td
             class="tnum py-2.5 text-right"
             :class="isOutflow(row.type) ? 'text-clay' : 'text-ink'"

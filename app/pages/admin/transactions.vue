@@ -17,6 +17,7 @@ interface TransactionRow {
   status: string
   fund: { code: string, name: string } | null
   category: { name: string } | null
+  attachmentCount?: number
 }
 
 interface CatalogResponse { funds: FundRow[], categories: CategoryRow[] }
@@ -152,11 +153,22 @@ function isOutflow(type: string): boolean {
   return type === 'expense' || type === 'transfer_out'
 }
 
+interface AttachmentRow {
+  id: string
+  storage_path: string
+  mime: string
+  size_bytes: string
+  redaction_status: string
+  caption: string | null
+}
+
 type RowModal =
   | { mode: 'closed' }
   | { mode: 'edit', row: TransactionRow }
   | { mode: 'delete', row: TransactionRow }
   | { mode: 'transfer' }
+  | { mode: 'attachments', row: TransactionRow }
+  | { mode: 'blur', row: TransactionRow, attachment: AttachmentRow }
 
 const rowModal = ref<RowModal>({ mode: 'closed' })
 const rowSaving = ref(false)
@@ -282,9 +294,99 @@ const rowModalTitle = computed(() => {
     case 'edit': return 'Ubah transaksi'
     case 'delete': return 'Hapus transaksi'
     case 'transfer': return 'Transfer antar dana'
+    case 'attachments': return 'Bukti transaksi'
+    case 'blur': return 'Edit redaksi lampiran'
     default: return ''
   }
 })
+
+// ---- Lampiran (bukti) ----
+
+const attachments = ref<AttachmentRow[]>([])
+const attachmentsLoading = ref(false)
+const uploadError = ref('')
+const fileInput = ref<HTMLInputElement | null>(null)
+
+async function openAttachments(row: TransactionRow) {
+  rowModal.value = { mode: 'attachments', row }
+  attachments.value = []
+  uploadError.value = ''
+  await loadAttachments(row)
+}
+
+async function loadAttachments(row: TransactionRow) {
+  attachmentsLoading.value = true
+  try {
+    const res = await $fetch<{ attachments: AttachmentRow[] }>(
+      `/api/admin/transactions/${row.id}/attachments`
+    )
+    attachments.value = res.attachments
+  } catch (error) {
+    uploadError.value = `Gagal membaca lampiran: ${error instanceof Error ? error.message : 'tidak diketahui'}`
+  } finally {
+    attachmentsLoading.value = false
+  }
+}
+
+async function onFileChosen(event: Event) {
+  const row = rowModal.value.mode === 'attachments' ? rowModal.value.row : null
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!row || !file) return
+
+  uploadError.value = ''
+  try {
+    // Kompresi di browser: WebP, EXIF hilang, thumbnail terpisah.
+    const { original } = await compressForUpload(file)
+    const form = new FormData()
+    form.append('file', original.blob, 'receipt.webp')
+    form.append('width', String(original.width))
+    form.append('height', String(original.height))
+    await $fetch(`/api/admin/transactions/${row.id}/attachments`, {
+      method: 'POST',
+      body: form
+    })
+    setFeedback('ok', 'Bukti terunggah. Blur data pribadi sebelum menerbitkan.')
+    await loadAttachments(row)
+    await refresh()
+  } catch (error) {
+    uploadError.value = `Gagal mengunggah: ${error instanceof Error ? error.message : 'tidak diketahui'}`
+  } finally {
+    input.value = ''
+  }
+}
+
+function openBlur(row: TransactionRow, attachment: AttachmentRow) {
+  rowModal.value = { mode: 'blur', row, attachment }
+}
+
+async function deleteAttachment(row: TransactionRow, attachment: AttachmentRow) {
+  uploadError.value = ''
+  try {
+    await $fetch(
+      `/api/admin/transactions/${row.id}/attachments/${attachment.id}`,
+      { method: 'DELETE' }
+    )
+    await loadAttachments(row)
+    await refresh()
+  } catch (error) {
+    uploadError.value = `Gagal menghapus: ${error instanceof Error ? error.message : 'tidak diketahui'}`
+  }
+}
+
+function attachmentUrl(row: TransactionRow, attachment: AttachmentRow): string {
+  return `/api/admin/transactions/${row.id}/attachments/${attachment.id}`
+}
+
+function onBlurred() {
+  const modal = rowModal.value
+  if (modal.mode === 'blur') {
+    setFeedback('ok', 'Lampiran diizinkan terbit')
+    void loadAttachments(modal.row)
+    void refresh()
+  }
+  rowModal.value = { mode: 'closed' }
+}
 </script>
 
 <template>
@@ -359,6 +461,13 @@ const rowModalTitle = computed(() => {
               Ubah
             </button>
             <button
+              type="button"
+              class="km-link km-link-action text-xs"
+              @click="openAttachments(row)"
+            >
+              Bukti{{ row.attachmentCount ? ` (${row.attachmentCount})` : '' }}
+            </button>
+            <button
               v-if="row.status === 'draft'"
               type="button"
               :disabled="rowSaving"
@@ -426,6 +535,13 @@ const rowModalTitle = computed(() => {
                   Ubah
                 </button>
                 <button
+                  type="button"
+                  class="km-link km-link-action text-xs"
+                  @click="openAttachments(row)"
+                >
+                  Bukti{{ row.attachmentCount ? ` (${row.attachmentCount})` : '' }}
+                </button>
+                <button
                   v-if="row.status === 'draft'"
                   type="button"
                   :disabled="rowSaving"
@@ -449,7 +565,7 @@ const rowModalTitle = computed(() => {
     </div>
 
     <KmModal
-      :open="rowModal.mode !== 'closed'"
+      :open="['edit', 'delete', 'transfer'].includes(rowModal.mode)"
       :title="rowModalTitle"
       @close="rowModal = { mode: 'closed' }"
     >
@@ -618,6 +734,118 @@ const rowModalTitle = computed(() => {
           {{ rowSaving ? 'Menyimpan...' : 'Catat transfer' }}
         </button>
       </form>
+    </KmModal>
+
+    <!-- Bukti transaksi: daftar lampiran, unggah, dan tombol redaksi -->
+    <KmModal
+      :open="rowModal.mode === 'attachments'"
+      title="Bukti transaksi"
+      @close="rowModal = { mode: 'closed' }"
+    >
+      <div
+        v-if="rowModal.mode === 'attachments'"
+        class="flex flex-col gap-4"
+      >
+        <p class="text-sm text-ink-muted">
+          Maksimum 3 foto per transaksi, 5 MB per foto. Setiap foto wajib diblur
+          dulu sebelum ikut terbit.
+        </p>
+
+        <ul
+          v-if="attachments.length > 0"
+          class="flex flex-col"
+        >
+          <li
+            v-for="attachment in attachments"
+            :key="attachment.id"
+            class="flex items-center gap-3 border-b border-line py-3"
+          >
+            <img
+              :src="attachmentUrl(rowModal.row, attachment)"
+              :alt="attachment.caption || 'Bukti transaksi'"
+              class="h-16 w-16 shrink-0 object-cover"
+              loading="lazy"
+            >
+            <div class="min-w-0 flex-1">
+              <p class="text-sm">
+                {{ attachment.caption || 'Tanpa keterangan' }}
+              </p>
+              <p class="mt-0.5 text-xs text-stone">
+                {{ Math.round(Number(attachment.size_bytes) / 1024) }} KB ·
+                {{ attachment.redaction_status === 'pending'
+                  ? 'belum diblur, tidak terbit'
+                  : attachment.redaction_status === 'redacted'
+                    ? 'sudah diblur'
+                    : 'tanpa data pribadi' }}
+              </p>
+            </div>
+            <div class="flex shrink-0 gap-2">
+              <button
+                type="button"
+                class="km-link km-link-action text-xs"
+                @click="openBlur(rowModal.row, attachment)"
+              >
+                {{ attachment.redaction_status === 'pending' ? 'Blur' : 'Ubah redaksi' }}
+              </button>
+              <button
+                type="button"
+                class="km-link km-link-action text-xs text-clay"
+                @click="deleteAttachment(rowModal.row, attachment)"
+              >
+                Hapus
+              </button>
+            </div>
+          </li>
+        </ul>
+        <p
+          v-else-if="!attachmentsLoading"
+          class="text-sm text-ink-muted"
+        >
+          Belum ada bukti. Unggah nota atau kwitansi di bawah.
+        </p>
+
+        <p
+          v-if="uploadError"
+          class="text-sm text-clay"
+          role="alert"
+        >
+          {{ uploadError }}
+        </p>
+
+        <label class="km-field">
+          <span class="km-label">Tambah bukti</span>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/webp,image/jpeg,image/png,capture=environment"
+            class="km-input"
+            :disabled="attachments.length >= 3 || rowModal.row.status === 'published'"
+            @change="onFileChosen"
+          >
+          <span class="text-xs text-stone">
+            {{ rowModal.row.status === 'published'
+              ? 'Transaksi sudah terbit; bukti ditambahkan sebelum penerbitan.'
+              : 'Foto dikompresi otomatis di perangkat ini.' }}
+          </span>
+        </label>
+      </div>
+    </KmModal>
+
+    <!-- Editor blur: modal terpisah supaya panel gambarnya lebih besar
+         dari modal form biasa. -->
+    <KmModal
+      :open="rowModal.mode === 'blur'"
+      title="Edit redaksi lampiran"
+      @close="rowModal = { mode: 'closed' }"
+    >
+      <BlurEditor
+        v-if="rowModal.mode === 'blur'"
+        :src="attachmentUrl(rowModal.row, rowModal.attachment)"
+        :transaction-id="rowModal.row.id"
+        :attachment-id="rowModal.attachment.id"
+        @saved="onBlurred"
+        @cancel="openAttachments(rowModal.row)"
+      />
     </KmModal>
 
     <!-- Tambah transaksi: modal terpisah dari modal aksi baris supaya

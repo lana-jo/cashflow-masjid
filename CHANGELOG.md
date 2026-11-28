@@ -2,11 +2,84 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **skema database ada dan teruji lokal**. M0 selesai, M1 selesai kecuali pemasangan ke Supabase.
+Fase saat ini: **lampiran bukti lengkap, RLS anon teruji, migrasi terpasang di Supabase dev**. M0-M3 selesai.
 
 ---
 
 ## [Unreleased]
+
+### Ditambah: lampiran bukti transaksi lengkap dari unggah sampai terbit
+
+| Berkas | Isi |
+| --- | --- |
+| `supabase/migrations/20261128224735_receipts_bucket_storage.sql` | baru: bucket privat `receipts`, batas 5 MB, mime WebP/JPEG/PNG, policy tulis admin dan baca publik |
+| `supabase/migrations/20261128231032_attachment_read_policy_fix_storage.sql` | baru: policy baca memakai fungsi `private.attachment_is_public()` security definer |
+| `app/utils/image.ts` | baru: kompresi di browser (canvas, asli 1600px WebP q0.8, thumbnail 480px q0.6), EXIF hilang di canvas |
+| `server/api/admin/transactions/[id]/attachments.post.ts` | baru: unggah multipart, validasi magic bytes (bukan Content-Type), batas 3 lampiran per transaksi, path `{yyyy}/{uuid}.{ext}` |
+| `server/api/admin/transactions/[id]/attachments.get.ts` | baru: daftar lampiran satu transaksi |
+| `server/api/admin/transactions/[id]/attachments/[attachmentId].patch.ts` | baru: ubah redaction_status (`pending`/`redacted`/`no_pii`) |
+| `server/api/admin/transactions/[id]/attachments/[attachmentId].delete.ts` | baru: hapus lampiran, trigger B7 menolak bila bukti terakhir wajib |
+| `server/api/admin/transactions/[id]/attachments/[attachmentId].get.ts` | baru: baca isi lampiran untuk editor blur (no-store) |
+| `server/api/admin/transactions/[id]/attachments/[attachmentId]/replace.post.ts` | baru: ganti isi berkas dengan hasil blur, path tidak berubah |
+| `server/api/public/attachments/[attachmentId].get.ts` | baru: gambar publik, hanya lampiran transaksi terbit yang bukan `pending`, cache 1 hari |
+| `server/api/public/transactions.get.ts` | daftar publik kini menyertakan `attachmentIds` dari view publik |
+| `server/api/cron/maintenance.get.ts` | baru: cron harian, kunci `NUXT_CRON_SECRET`, menghitung lampiran `pending` lebih dari 7 hari dan periode tanpa snapshot |
+| `app/components/BlurEditor.vue` | baru: editor blur di canvas, sapuan mempixelkan area PII dari gambar asal, ekspor WebP |
+| `app/pages/admin/transactions.vue` | modal "Bukti": daftar lampiran, unggah, blur, hapus; daftar transaksi punya hitung lampiran |
+| `app/pages/transaksi.vue` | thumbnail bukti di ledger publik, asli saat diklik |
+| `i18n/locales/id.json`, `en.json` | kunci baru `ledger.receipt` |
+
+Alur: bendahara memilih foto, browser mengompresi menjadi WebP dan
+membuang EXIF, server memvalidasi magic bytes dan batas ukuran, berkas
+masuk bucket privat dengan nama tak terduga, lampiran berstatus
+`pending` (tidak terbit). Bendahara menyapu blur pada nama/nomor
+rekening di editor, lalu menandai `redacted` atau `no_pii`. Setelah
+transaksi diterbitkan, lampiran tampil di ledger publik sebagai
+thumbnail dan gambar asli saat diklik.
+
+### Diperbaiki: close_period dan publish_period bisa dipanggil anon
+
+`close_period(uuid)` dan `publish_period(uuid)` dibuat security definer
+tanpa REVOKE, jadi PUBLIC memegang EXECUTE dan siapa pun bisa
+memanggilnya langsung ke PostgREST. Ditemukan pada pentest 2026-11-29
+(pesan 409 "periode tidak ditemukan" berarti fungsi dieksekusi).
+Diperbaiki lewat `revoke ... from public` di migrasi
+`20261128224044_rpc_permissions.sql`; grant per-role saja tidak cukup
+karena haknya datang dari PUBLIC. Layanan server tetap memanggil RPC
+sebagai service role setelah admin-guard.
+
+### Diperbaiki: policy baca storage menolak semua anon
+
+Policy `receipts_public_read` membaca tabel `attachments` dan
+`transactions` dari konteks anon yang di-revoke, jadi evaluasi policy
+sendiri gagal dan tidak ada objek yang bisa dibaca. Fungsi
+`private.attachment_is_public()` security definer menyelesaikannya.
+
+### Diuji: RLS dengan klien anon
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `pnpm vitest run` | 128/128 hijau, termasuk 3 test RLS anon baru: tulis tabel ditolak, lampiran/mustahik/profiles tidak terbaca, view publik cocok dengan aturan yang sama |
+| Anon RPC close/publish | 401 `permission denied for function` (live, Supabase dev) |
+| Anon baca tabel mentah | ditolak (live) |
+| Anon unduh objek terdaftar terbit | 200 WebP (live) |
+| Anon unduh objek tak terdaftar | ditolak (live) |
+| Alur unggah-blur-terbit di browser | draft + lampiran pending, blur area PII, terbit, thumbnail tampil di `/transaksi` |
+| `vue-tsc --noEmit`, `pnpm lint`, `pnpm build` | bersih |
+| `grep -r "service_role" .output/public/` | kosong |
+| Tata letak `/transaksi` pada 320/390/1440px | tanpa overflow horizontal, nav 56px |
+
+### Diperbaiki: sisa temuan pentest 2026-11-29
+
+| Temuan | Perbaikan |
+| --- | --- |
+| Header keamanan dan CSP tidak ada | `routeRules['/**'].headers` di `nuxt.config.ts`: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, dan CSP `default-src 'self'` (terverifikasi lewat `curl -D -`) |
+| Origin guard jatuh ke Host header | `server/middleware/admin-guard.ts` gagal keras (503) bila `NUXT_PUBLIC_SITE_URL` kosong, tidak lagi memakai `https://${host}` yang dikirim pemanggil |
+| Pesan galat Supabase bocor ke publik | lima route `server/api/public/*` kini mencatat galat di server dan mengembalikan pesan generik |
+| Kaki transfer bisa yatim | migrasi `20261128230000_create_transfer_pair.sql`: RPC security definer yang menginsert kedua kaki dalam satu transaksi; `server/api/admin/transfer.post.ts` memanggilnya. Teruji live: transfer berhasil, kategori idempoten, nominal negatif ditolak |
+| `create_transfer_pair` bisa dipanggil anon | migrasi `20261128230100_rpc_anon_execute.sql`: revoke dari `anon`/`authenticated` (Supabase default privileges memberi EXECUTE per-role, bukan lewat PUBLIC). Live: 42501 permission denied |
+| `/api/public/donate` 500 | migrasi `20261128230200_bank_accounts_sort_order.sql`: view `v_public_bank_accounts` kini mengekspos `sort_order`. Live: 200 |
+| Enumerasi akun di login | kredensial benar tapi bukan admin kini balas 401 dengan pesan yang sama seperti kredensial salah |
 
 ### Diperbaiki: RangeError "Invalid time value" pada label bulan
 

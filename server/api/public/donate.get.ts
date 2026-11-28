@@ -19,16 +19,18 @@ export default defineEventHandler(async () => {
   ])
 
   if (infoResult.error) {
+    console.error('[public/donate]', infoResult.error.message)
     throw createError({
       statusCode: 500,
-      statusMessage: `Gagal membaca info masjid: ${infoResult.error.message}`
+      statusMessage: 'Gagal memuat info masjid. Coba beberapa saat lagi.'
     })
   }
 
   if (accountsResult.error) {
+    console.error('[public/donate]', accountsResult.error.message)
     throw createError({
       statusCode: 500,
-      statusMessage: `Gagal membaca rekening: ${accountsResult.error.message}`
+      statusMessage: 'Gagal memuat rekening. Coba beberapa saat lagi.'
     })
   }
 

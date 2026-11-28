@@ -14,6 +14,9 @@ const MIGRATION_DIR = 'supabase/migrations'
 /** Migrasi yang butuh ekstensi hanya-Supabase, dilewati di Postgres polos. */
 const SUPABASE_ONLY = /_supabase\.sql$/
 
+/** Migrasi yang menyentuh skema storage (hanya ada di Supabase sungguhan). */
+const STORAGE_ONLY = /_storage\.sql$/
+
 export interface TestDatabase {
   db: PGlite
   close: () => Promise<void>
@@ -76,7 +79,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const skipped: string[] = []
 
   for (const file of files) {
-    if (SUPABASE_ONLY.test(file)) {
+    if (SUPABASE_ONLY.test(file) || STORAGE_ONLY.test(file)) {
       skipped.push(file)
       continue
     }
@@ -126,7 +129,7 @@ export async function asUser<T>(
 export async function listMigrations(): Promise<{ applied: string[]; skipped: string[] }> {
   const files = (await readdir(MIGRATION_DIR)).filter((f) => f.endsWith('.sql')).sort()
   return {
-    applied: files.filter((f) => !SUPABASE_ONLY.test(f)),
-    skipped: files.filter((f) => SUPABASE_ONLY.test(f))
+    applied: files.filter((f) => !SUPABASE_ONLY.test(f) && !STORAGE_ONLY.test(f)),
+    skipped: files.filter((f) => SUPABASE_ONLY.test(f) || STORAGE_ONLY.test(f))
   }
 }

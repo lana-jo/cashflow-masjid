@@ -442,4 +442,77 @@ describe('aturan bisnis B1-B7', () => {
       expect(res.rows[0].n).toBe(0)
     })
   })
+
+  it('RLS: anon tidak bisa menulis tabel mana pun', async () => {
+    const f = await seedFund('umum', 'rls-write')
+    await expectRejectedByAnon(
+      `insert into funds (code, name, kind) values ('rls-write-anon', 'x', 'umum')`
+    )
+    await expectRejectedByAnon(
+      `insert into transactions (fund_id, category_id, type, amount, occurred_on, description)
+       values ($1, $2, 'income', 10000, '2026-11-05', 'x')`,
+      [f.fundId, f.categoryIdIncome]
+    )
+    await expectRejectedByAnon(
+      `update transactions set description = 'diubah anon' where fund_id = $1`,
+      [f.fundId]
+    )
+  })
+
+  it('RLS: anon tidak bisa membaca lampiran dan mustahik', async () => {
+    const f = await seedFund('umum', 'rls-att')
+    const txId = await addTransaction({
+      fundId: f.fundId,
+      categoryId: f.categoryIdIncome,
+      type: 'income',
+      amount: '10000',
+      description: 'bukti'
+    })
+    await asUser(harness.db, ADMIN_ID, async () => {
+      await harness.db.query(
+        `insert into attachments (transaction_id, storage_path, mime, size_bytes, redaction_status)
+         values ($1, 'receipts/rls-test.webp', 'image/webp', 30000, 'no_pii')`,
+        [txId]
+      )
+    })
+
+    await expectRejectedByAnon(`select count(*) from attachments`)
+    await expectRejectedByAnon(`select count(*) from mustahik`)
+    await expectRejectedByAnon(`select count(*) from profiles`)
+
+    // View publik memang boleh dibaca anon; yang dilarang adalah tabel
+    // mentah. View sendiri sudah menyaring status transaksi, soft delete,
+    // dan redaction_status pending. Hitungannya dibandingkan dengan isi
+    // view yang dibaca sebagai admin, bukan diasumsikan kosong, karena
+    // test lain bisa menambah lampiran terbit di database yang sama.
+    const raw = await asUser(harness.db, ADMIN_ID, async () => {
+      const res = await harness.db.query(
+        `select count(*)::int as n from attachments a
+         join transactions t on t.id = a.transaction_id
+         where t.status = 'published' and t.deleted_at is null
+           and a.redaction_status <> 'pending'`
+      )
+      return res.rows[0].n as number
+    })
+    await asUser(harness.db, null, async () => {
+      const view = await harness.db.query(
+        `select count(*)::int as n from v_public_attachments`
+      )
+      expect(view.rows[0].n).toBe(raw)
+    })
+  })
 })
+
+/** Menjalankan pernyataan sebagai anon, mengharapkan penolakan. */
+async function expectRejectedByAnon(
+  statement: string,
+  params: unknown[] = []
+): Promise<void> {
+  let message = ''
+  try {
+    await asUser(harness.db, null, () => harness.db.query(statement, params))
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error)
+  }
+  expect(message, 'seharusnya ditolak untuk anon').toContain('permission denied')
+}

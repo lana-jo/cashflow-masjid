@@ -37,14 +37,48 @@ export default defineEventHandler(async (event) => {
   const { data, error, count } = await builder
 
   if (error) {
+    // Detail galat hanya di log server; pesan internal tidak ke pengunjung.
+    console.error('[public/transactions]', error.message)
     throw createError({
       statusCode: 500,
-      statusMessage: `Gagal membaca transaksi: ${error.message}`
+      statusMessage: 'Gagal memuat transaksi. Coba beberapa saat lagi.'
     })
   }
 
+  const transactions = data ?? []
+
+  // Bukti (thumbnail) per transaksi untuk halaman /transaksi. View publik
+  // sudah menyaring: hanya transaksi terbit, bukan soft-delete, lampiran
+  // yang bukan 'pending'. ID gambar dipakai lewat
+  // /api/public/attachments/[attachmentId], bukan signed URL, supaya
+  // cache publik satu hari bisa bekerja (egress 5 GB/bulan).
+  const attachmentIds = new Map<string, string[]>()
+  if (transactions.length > 0) {
+    const { data: attachments, error: attError } = await client
+      .from('v_public_attachments')
+      .select('attachment_id, transaction_id')
+      .in('transaction_id', transactions.map((row) => row.transaction_id))
+
+    if (attError) {
+      console.error('[public/transactions:attachments]', attError.message)
+      throw createError({
+        statusCode: 500,
+        statusMessage: 'Gagal memuat bukti transaksi. Coba beberapa saat lagi.'
+      })
+    }
+
+    for (const att of attachments ?? []) {
+      const ids = attachmentIds.get(att.transaction_id) ?? []
+      ids.push(att.attachment_id)
+      attachmentIds.set(att.transaction_id, ids)
+    }
+  }
+
   return {
-    transactions: data ?? [],
+    transactions: transactions.map((row) => ({
+      ...row,
+      attachmentIds: attachmentIds.get(row.transaction_id) ?? []
+    })),
     total: count ?? 0,
     limit: query.limit,
     offset: query.offset

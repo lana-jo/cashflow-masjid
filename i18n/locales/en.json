@@ -53,7 +53,8 @@
     "type_transfer_out": "Transfer out",
     "shown": "Showing {shown} of {total} transactions",
     "period": "Period",
-    "filter": "Filter"
+    "filter": "Filter",
+    "receipt": "Transaction receipt"
   },
   "donate": {
     "unavailable": "Donation information is not available right now. Please try reloading in a moment.",

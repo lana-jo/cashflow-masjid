@@ -32,7 +32,10 @@ export default defineEventHandler(async (event) => {
     .single()
 
   if (profileError || !profile || profile.role !== 'admin' || !profile.is_active) {
-    throw createError({ statusCode: 403, statusMessage: 'Akun ini bukan admin' })
+    // Respon sama persis dengan kredensial salah: membedakan "ada tapi
+    // bukan admin" memberi tahu penyerang bahwa emailnya terdaftar.
+    console.warn(`[auth/login] kredensial benar tapi bukan admin: ${data.user.id}`)
+    throw createError({ statusCode: 401, statusMessage: 'Email atau kata sandi salah' })
   }
 
   setAdminSessionCookies(event, data.session.access_token, data.session.refresh_token)

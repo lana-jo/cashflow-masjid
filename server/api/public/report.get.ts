@@ -22,7 +22,8 @@ export default defineEventHandler(async (event) => {
       .order('code')
 
     if (error) {
-      throw createError({ statusCode: 500, statusMessage: `Gagal membaca laporan: ${error.message}` })
+      console.error('[public/report]', error.message)
+      throw createError({ statusCode: 500, statusMessage: 'Gagal memuat laporan. Coba beberapa saat lagi.' })
     }
 
     return { month: query.month, funds: data ?? [] }
@@ -35,7 +36,8 @@ export default defineEventHandler(async (event) => {
     .limit(60)
 
   if (error) {
-    throw createError({ statusCode: 500, statusMessage: `Gagal membaca daftar periode: ${error.message}` })
+    console.error('[public/report]', error.message)
+    throw createError({ statusCode: 500, statusMessage: 'Gagal memuat daftar periode. Coba beberapa saat lagi.' })
   }
 
   return { periods: data ?? [] }

@@ -13,7 +13,10 @@ export default defineEventHandler(async () => {
     .order('code')
 
   if (error) {
-    throw createError({ statusCode: 500, statusMessage: `Gagal membaca saldo: ${error.message}` })
+    // Pesan galat internal (nama tabel, status proyek) tidak boleh sampai
+    // ke pengunjung anon. Detail hanya di log server.
+    console.error('[public/balances]', error.message)
+    throw createError({ statusCode: 500, statusMessage: 'Gagal memuat saldo. Coba beberapa saat lagi.' })
   }
 
   return { funds: data ?? [] }

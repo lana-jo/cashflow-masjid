@@ -443,6 +443,13 @@ Sisa milestone:
 **Status M2 pada 2026-11-28: kode selesai dan guard terverifikasi, login end-to-end belum.** Guard terbukti di server dev dan `nuxt preview`: 401 tanpa cookie, 403 origin salah, 400 zod, halaman publik tetap 200. Login sungguhan menunggu proyek Supabase dan akun admin; tanpa itu, `getUser` dan pembacaan profil belum pernah dijalankan.
 
 **Status M3 (bagian 1) pada 2026-11-28: CRUD transaksi dan transfer selesai di kode, belum pernah menyentuh Supabase.** 82 test hijau termasuk 18 uji skema zod. Yang terbukti: validasi form, konversi nominal, dan guard API. Yang belum: tulis baca sungguhan ke database, upload bukti, dan editor blur (butuh Supabase Storage).
+
+**Status M3 (bagian 2) pada 2026-11-29: lampiran + blur selesai dan terverifikasi end-to-end di Supabase dev.** Unggah (magic bytes, 5 MB, 3 per transaksi), editor blur canvas, redaction_status, cron maintenance, thumbnail publik. Alur unggah-blur-terbit dijalankan di browser sungguhan: lampiran pending tidak terbit, setelah diblur dan transaksi diterbitkan, thumbnail tampil di `/transaksi`. RLS anon diuji live dan lewat test otomatis (128/128 hijau).
+
+**Status M1 (diperbarui 2026-11-29): migrasi 01–19 terpasang di Supabase dev** (`supabase db push`), termasuk dua tambahan: pembatasan RPC close/publish (D25) dan bucket `receipts`. Migrasi 02, 12, 19, dan 20 bersifat hanya-Supabase dan dilewati harness PGlite (`_supabase.sql` dan `_storage.sql`).
+
+**Status M2 (diperbarui 2026-11-29): login end-to-end jalan.** Akun admin dev `bendahara@local.test` berhasil masuk, guard menerima sesi, semua halaman admin terbaca. Catatan: `NUXT_PUBLIC_SITE_URL` di `.env` lokal harus sama dengan port dev supaya pemeriksaan origin guard lolos.
+
 | M3 | CRUD transaksi + upload | input, edit, transfer, lampiran + blur | 3 jam |
 | M4 | Tutup buku + publik | snapshot, publish, laporan ID/EN, cetak | 3 jam |
 | M5 | Mustahik + impor/ekspor | P1 selesai | 4 jam |

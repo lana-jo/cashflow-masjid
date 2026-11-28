@@ -53,7 +53,8 @@
     "type_transfer_out": "Transfer keluar",
     "shown": "Menampilkan {shown} dari {total} transaksi",
     "period": "Periode",
-    "filter": "Saring"
+    "filter": "Saring",
+    "receipt": "Bukti transaksi"
   },
   "donate": {
     "unavailable": "Informasi donasi belum tersedia. Coba muat ulang beberapa saat lagi.",

@@ -45,5 +45,33 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return { transactions: data ?? [] }
+  const transactions = data ?? []
+
+  // Lampiran per transaksi untuk tombol "Bukti" di tabel admin. Satu
+  // query tambahan, bukan N+1: daftar maksimum 200 baris.
+  const attachmentCounts = new Map<string, number>()
+  if (transactions.length > 0) {
+    const { data: attachments, error: attError } = await admin
+      .from('attachments')
+      .select('transaction_id, redaction_status')
+      .in('transaction_id', transactions.map((row) => row.id))
+
+    if (attError) {
+      throw createError({
+        statusCode: 500,
+        statusMessage: `Gagal membaca lampiran: ${attError.message}`
+      })
+    }
+
+    for (const att of attachments ?? []) {
+      attachmentCounts.set(att.transaction_id, (attachmentCounts.get(att.transaction_id) ?? 0) + 1)
+    }
+  }
+
+  return {
+    transactions: transactions.map((row) => ({
+      ...row,
+      attachmentCount: attachmentCounts.get(row.id) ?? 0
+    }))
+  }
 })

@@ -22,7 +22,14 @@ export default defineEventHandler(async (event) => {
   if (method !== 'GET' && method !== 'HEAD') {
     const config = useRuntimeConfig(event)
     const origin = getRequestHeader(event, 'origin')
-    const siteUrl = config.public.siteUrl || `https://${getRequestHeader(event, 'host')}`
+
+    // Tidak ada fallback ke Host: header itu dikirim pemanggil, jadi
+    // memakainya sebagai pembanding sama dengan mematikan origin check
+    // diam-diam. Gagal keras lebih baik daripada guard bohong.
+    const siteUrl = config.public.siteUrl
+    if (!siteUrl) {
+      throw createError({ statusCode: 503, statusMessage: 'NUXT_PUBLIC_SITE_URL belum diisi' })
+    }
 
     if (!origin) {
       throw createError({ statusCode: 403, statusMessage: 'Origin tidak ada' })

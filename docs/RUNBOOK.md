@@ -194,3 +194,45 @@ Ditulis agar tidak ada ekspektasi salah:
 | Nomor rekening donatur di nota | wajib diblur manual, sistem tidak mendeteksi otomatis |
 | Backup | bergantung pada GitHub Actions dan R2; kalau keduanya berhenti, yang tersisa hanya ekspor bulanan di perangkat bendahara |
 | Multi-masjid | tidak didukung; satu deployment untuk satu masjid |
+
+---
+
+## 5. Lampiran dan redaksi bukti
+
+| Tugas | Frekuensi | Pelaksana |
+| --- | --- | --- |
+| Cek lampiran `pending` lebih dari 7 hari | mingguan | pengelola teknis |
+| Blur bukti sebelum terbit | setiap unggah | bendahara |
+
+### 5.1 Alur unggah bukti
+
+1. Admin → Transaksi → baris transaksi → **Bukti**.
+2. Pilih foto. Browser mengompresi otomatis (WebP, EXIF hilang).
+3. Lampiran tersimpan berstatus `belum diblur, tidak terbit`.
+4. Klik **Blur** pada lampiran, sapu area yang memuat nama donatur,
+   nomor rekening, atau data pribadi lain.
+5. Pilih **Sudah diblur, izinkan terbit** (ada sapuan) atau
+   **Tanpa data pribadi, izinkan terbit** (nota bersih).
+6. Terbitkan transaksi. Bukti tampil di halaman `/transaksi` publik.
+
+### 5.2 Cron maintenance
+
+Route `/api/cron/maintenance` dipanggil Vercel Cron harian dengan header
+`Authorization: Bearer <NUXT_CRON_SECRET>`. Responsnya:
+
+- `pendingAttachmentsOlderThan7Days`: lampiran yang belum diblur lebih
+  dari 7 hari. Bendahara diingatkan; cron tidak mengubah statusnya.
+- `periodsWithoutSnapshot`: periode closed/published tanpa snapshot.
+  Bila tidak kosong, laporan bulan itu tidak bisa dipercaya sampai
+  diperbaiki.
+
+Bila respons bukan 200, periksa log workflow backup yang sama: keduanya
+berbagi jaring pengaman.
+
+### 5.3 Penambahan migrasi 2026-11-29
+
+| Migrasi | Isi |
+| --- | --- |
+| `20261128224044_rpc_permissions` | `close_period`/`publish_period` hanya service role |
+| `20261128224735_receipts_bucket_storage` | bucket `receipts` privat + policy |
+| `20261128231032_attachment_read_policy_fix_storage` | policy baca memakai fungsi security definer |
