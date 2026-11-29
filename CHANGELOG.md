@@ -55,6 +55,32 @@ Policy `receipts_public_read` membaca tabel `attachments` dan
 sendiri gagal dan tidak ada objek yang bisa dibaca. Fungsi
 `private.attachment_is_public()` security definer menyelesaikannya.
 
+### Diperbaiki: tiga bug yang ditemukan oleh E2E
+
+Ketiganya tidak tertangkap unit test maupun pemeriksaan manual karena
+hanya muncul pada halaman yang benar-benar berjalan di browser.
+
+| Bug | Gejala | Perbaikan |
+| --- | --- | --- |
+| CSP `script-src 'self'` di dev memblokir script inline hidrasi Nuxt | semua form mati: klik submit tidak memicu request apa pun | `script-src` ditambah `'unsafe-inline'` khusus `NODE_ENV=development`; produksi tetap ketat |
+| Endpoint gambar mengembalikan `Blob` | h3 tidak men-serialisasi Blob: `/api/admin/.../attachments/[id]` dan `/api/public/attachments/[id]` mengembalikan kosong, gambar tidak termuat, canvas editor tetap 300x150 | dikembalikan sebagai `Uint8Array` dengan `Content-Length` eksplisit |
+| Rate limit login tidak pernah direset | pengguna sah kena 429 setelah 10 login berhasil dalam 15 menit (mis. pengujian) | `resetRateLimit()` dipanggil setelah login berhasil; percobaan gagal tetap dihitung |
+| `setPointerCapture` melempar di editor blur | sapuan tidak tercatat bila capture gagal | capture dibungkus try/catch; sapuan jalan tanpa capture |
+| Sapuan sebelum gambar termuat hilang | tombol "Sudah diblur" menolak dengan "Belum ada area yang diblur" | `imageReady` mencegah sapuan sebelum `img.onload`, canvas ditandai `aria-busy` |
+
+### Ditambah: E2E Playwright
+
+| Berkas | Isi |
+| --- | --- |
+| `playwright.config.ts` | baru: memakai Chrome for Testing yang sudah ada di cache Playwright, viewport 390px default |
+| `tests/e2e/public.spec.ts` | baru: 6 test halaman publik (beranda, transaksi, laporan, donasi, dana, versi Inggris) |
+| `tests/e2e/admin-flow.spec.ts` | baru: 5 test berurutan (login, tambah transaksi, unggah+blur+terbit, periode, keluar) dengan satu context agar cookie sesi bertahan |
+| `tests/e2e/fixtures/receipt.png` | baru: PNG 800x600 untuk uji unggah |
+| `package.json` | skrip `test:e2e` |
+
+Kredensial dari `E2E_ADMIN_EMAIL` dan `E2E_ADMIN_PASSWORD`; tanpa
+keduanya test admin dilewati, bukan gagal.
+
 ### Diuji: RLS dengan klien anon
 
 | Pemeriksaan | Hasil |
@@ -66,6 +92,7 @@ sendiri gagal dan tidak ada objek yang bisa dibaca. Fungsi
 | Anon unduh objek tak terdaftar | ditolak (live) |
 | Alur unggah-blur-terbit di browser | draft + lampiran pending, blur area PII, terbit, thumbnail tampil di `/transaksi` |
 | `vue-tsc --noEmit`, `pnpm lint`, `pnpm build` | bersih |
+| `pnpm exec playwright test` | 11/11 hijau (6 publik, 5 admin berurutan) |
 | `grep -r "service_role" .output/public/` | kosong |
 | Tata letak `/transaksi` pada 320/390/1440px | tanpa overflow horizontal, nav 56px |
 
@@ -80,6 +107,25 @@ sendiri gagal dan tidak ada objek yang bisa dibaca. Fungsi
 | `create_transfer_pair` bisa dipanggil anon | migrasi `20261128230100_rpc_anon_execute.sql`: revoke dari `anon`/`authenticated` (Supabase default privileges memberi EXECUTE per-role, bukan lewat PUBLIC). Live: 42501 permission denied |
 | `/api/public/donate` 500 | migrasi `20261128230200_bank_accounts_sort_order.sql`: view `v_public_bank_accounts` kini mengekspos `sort_order`. Live: 200 |
 | Enumerasi akun di login | kredensial benar tapi bukan admin kini balas 401 dengan pesan yang sama seperti kredensial salah |
+
+### Diperbaiki: penutupan seluruh celah pentest (putaran kedua)
+
+| Temuan | Perbaikan |
+| --- | --- |
+| Sesi admin putus tiap jam meski refresh cookie ada | `server/api/auth/refresh.post.ts` baru: perpanjang sesi dari refresh cookie dengan rotasi cookie, origin dicek manual (route di luar guard `/api/admin/**`). Live: 200, origin asing 403, tanpa cookie 401, sesi tetap hidup setelah rotasi. `app/plugins/admin-session.ts` memperpanjang otomatis tiap 50 menit selama di halaman admin |
+| Login tanpa batas tebakan | `server/utils/rate-limit.ts` baru: 10 percobaan per 15 menit per IP (in-memory, tanpa dependensi). Live: percobaan ke-11 ke atas dapat 429. Verifikasi awal: 15 percobaan langsung ke Supabase masih 400, jadi lapisan sendiri memang perlu |
+| Kolom audit `ip`/`user_agent` selalu NULL | migrasi `20261128230300_audit_drop_unfilled_columns.sql`: kolom dihapus. Trigger database tidak bisa melihat header HTTP dan tidak ada jalur yang mengisinya; kolom kosong menjanjeungkan jejak yang tidak ada |
+| Cron secret dibandingkan string biasa | `server/api/cron/maintenance.get.ts` memakai `timingSafeEqual`. Live: tanpa secret 401, secret salah 401 |
+| B7 bisa dilewati dengan lampiran pending | migrasi `20261128230400_b7_receipt_must_be_public.sql`: `assert_receipt_present` kini hanya menghitung lampiran yang bukan `pending`. Sebelumnya transaksi di atas Rp1.000.000 bisa diterbitkan dengan satu-satunya lampirannya masih pending, dan view publik (yang menyaring pending) menampilkan laporan tanpa bukti. Live: publish dengan lampiran pending ditolak 422, setelah `no_pii` publish berhasil dan gambar terbaca publik |
+
+### Audit fitur lampiran (dibangun 2026-11-29, diperiksa ulang)
+
+Alur unggah-blur-terbit diverifikasi end-to-end dengan berkas sungguhan:
+magic bytes menolak PNG palsu (415), unggahan sah masuk sebagai
+`pending`, lampiran pending tidak terbaca publik (404), transaksi di
+atas 1jt tanpa bukti publik ditolak trigger, setelah ditandai `no_pii`
+terbit dan gambarnya terbaca publik (200). Tanpa sesi, unggah ditolak
+401.
 
 ### Diperbaiki: RangeError "Invalid time value" pada label bulan
 

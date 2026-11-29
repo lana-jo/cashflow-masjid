@@ -397,6 +397,18 @@ Secret yang dibutuhkan: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABA
 
 Uji RLS adalah yang paling penting dan paling sering dilewatkan. Tanpa itu, "aman" hanya klaim.
 
+**Status E2E 2026-11-29**: 11 test hijau. `public.spec.ts` (6, tanpa
+kredensial) dan `admin-flow.spec.ts` (5, butuh `E2E_ADMIN_EMAIL` dan
+`E2E_ADMIN_PASSWORD`). Yang **belum** tercakup E2E: transfer lewat UI,
+penutupan buku yang benar-benar berhasil, laporan ID/EN dicocokkan
+angkanya dengan `sum()` langsung, impor 200 baris, cetak A4.
+
+Tiga bug hanya tertangkap E2E, bukan unit test: CSP dev memblokir
+hidrasi, endpoint gambar mengembalikan Blob (gambar tidak termuat), dan
+rate limit login tidak pernah direset setelah login berhasil. Ketiganya
+tetap di dokumentasi CHANGELOG sebagai pengingat bahwa E2E bukan
+formalitas.
+
 ---
 
 ## 12. Milestone

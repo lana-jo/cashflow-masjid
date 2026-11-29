@@ -4,6 +4,8 @@
 // admin dan berhenti saat pengguna meninggalkannya. Refresh gagal tidak
 // dipaksa: guard server tetap yang memutus.
 export default defineNuxtPlugin(() => {
+  if (!import.meta.client) return
+
   const route = useRoute()
   let timer: ReturnType<typeof setInterval> | undefined
 

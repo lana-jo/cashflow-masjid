@@ -1,4 +1,22 @@
 import { defineEventHandler, createError, getHeader } from 'h3'
+import { timingSafeEqual } from 'node:crypto'
+
+/**
+ * Bandingkan secret tanpa memberi tahu panjang: string biasa
+ * (`a === b`) berhenti di byte pertama yang berbeda, dan waktu
+ * respons membocorkan berapa byte awal yang benar.
+ */
+function secretMatches(provided: string, secret: string): boolean {
+  const a = Buffer.from(provided)
+  const b = Buffer.from(secret)
+  if (a.length !== b.length) {
+    // Panjang berbeda tetap dibandingkan dengan buffer palsu supaya
+    // waktu respons tidak membocorkan panjang secret.
+    timingSafeEqual(b, b)
+    return false
+  }
+  return timingSafeEqual(a, b)
+}
 
 /**
  * Cron harian: tugas ringan yang tidak boleh dilakukan pg_dump maupun
@@ -25,7 +43,7 @@ export default defineEventHandler(async (event) => {
       statusMessage: 'NUXT_CRON_SECRET kosong: cron belum dikonfigurasi'
     })
   }
-  if (provided !== config.cronSecret) {
+  if (!secretMatches(provided, config.cronSecret)) {
     throw createError({ statusCode: 401, statusMessage: 'Kron tidak sah' })
   }
 

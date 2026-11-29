@@ -396,3 +396,27 @@ di pentest 2026-11-29.
 **Konsekuensi**: migrasi `20261128224044_rpc_permissions.sql` menjadi
 pola untuk fungsi berikutnya. Fungsi murni internal di skema `private`
 tidak terpengaruh karena tidak pernah diekspos ke PostgREST.
+
+## D26. E2E memakai Chrome for Testing dari cache, bukan `playwright install`
+
+**Keputusan**: `playwright.config.ts` menunjuk `executablePath` ke
+`~/.cache/ms-playwright/chromium_headless_shell-1248/...` secara default
+(bisa ditimpa `CHROMIUM_PATH`), dan server dev dijalankan terpisah tanpa
+`webServer` otomatis.
+
+**Alasan**: biner Playwright sudah ada di mesin ini; `playwright install`
+mengunduh ulang ~150 MB tanpa manfaat. Server dev otomatis akan bentrok
+dengan server yang sudah berjalan pada port yang sama.
+
+**Konsekuensi**:
+
+1. Versi folder cache terikat versi Playwright. Setelah `@playwright/test`
+   naik versi, jalur bisa berubah; `CHROMIUM_PATH` adalah jalan keluarnya.
+2. Test admin memakai satu `BrowserContext` untuk seluruh seri, karena
+   tiap test mendapat context baru secara default dan cookie sesi hilang.
+   Test membuka page dari context itu dan menutupnya sendiri.
+3. Test admin memakai viewport 1280px karena locator baris menunjuk
+   `<table>`; di bawah 768px halaman memakai daftar berlabel. Tata letak
+   seluler tetap diuji di `public.spec.ts` pada lebar 390px.
+4. Kredensial dari env; tanpa keduanya test admin dilewati agar CI tanpa
+   akun dev tetap hijau.

@@ -31,6 +31,9 @@ const painting = ref(false)
 const saving = ref(false)
 const feedback = ref('')
 const hasStrokes = ref(false)
+// Gambar belum boleh disapu sebelum dimuat: blurAt keluar lebih awal bila
+// baseImage null, dan sapuan pertama hilang tanpa jejak.
+const imageReady = ref(false)
 
 const BRUSH_RADIUS = 24
 const PIXELATE = 12
@@ -50,6 +53,7 @@ async function load() {
   c.height = image.height
   const ctx = c.getContext('2d')
   ctx?.drawImage(image, 0, 0)
+  imageReady.value = true
 }
 
 onMounted(load)
@@ -98,7 +102,15 @@ function blurAt(x: number, y: number) {
 
 function onPointerDown(event: PointerEvent) {
   event.preventDefault()
-  canvas.value?.setPointerCapture(event.pointerId)
+  if (!imageReady.value) return
+  // setPointerCapture bisa melempar (pointer sudah lepas, atau browser
+  // tanpa dukungan). Kegagalan capture tidak boleh membatalkan sapuan:
+  // tanpa capture pun pointermove tetap sampai selama kursor di kanvas.
+  try {
+    canvas.value?.setPointerCapture(event.pointerId)
+  } catch {
+    // diabaikan: capture hanya kenyamanan, bukan syarat menyapu
+  }
   painting.value = true
   const { x, y } = pointerPos(event)
   blurAt(x, y)
@@ -113,7 +125,11 @@ function onPointerMove(event: PointerEvent) {
 
 function onPointerUp(event: PointerEvent) {
   painting.value = false
-  canvas.value?.releasePointerCapture(event.pointerId)
+  try {
+    canvas.value?.releasePointerCapture(event.pointerId)
+  } catch {
+    // diabaikan: capture mungkin tidak pernah terpasang
+  }
 }
 
 function undo() {
@@ -182,11 +198,21 @@ async function save(status: 'redacted' | 'no_pii') {
     <canvas
       ref="canvas"
       class="max-h-[60vh] w-auto max-w-full cursor-crosshair touch-none rounded-[4px] border border-line"
+      :class="imageReady ? '' : 'opacity-50'"
+      :aria-busy="imageReady ? undefined : 'true'"
       @pointerdown.prevent="onPointerDown"
       @pointermove.prevent="onPointerMove"
       @pointerup.prevent="onPointerUp"
       @pointercancel.prevent="onPointerUp"
     />
+
+    <p
+      v-if="!imageReady && !feedback"
+      class="text-sm text-ink-muted"
+      role="status"
+    >
+      Memuat gambar...
+    </p>
 
     <p
       v-if="feedback"

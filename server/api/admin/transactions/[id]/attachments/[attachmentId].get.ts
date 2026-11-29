@@ -9,6 +9,11 @@ const attachmentParams = z.object({ attachmentId: z.string().uuid() })
  * objek storage sebagai service role dan meneruskannya: browser admin
  * tidak butuh signed URL dan bucket tetap privat.
  *
+ * Dikembalikan sebagai Uint8Array, bukan Blob: h3 tidak men-serialisasi
+ * Blob menjadi body biner (ditemukan saat E2E: gambar tidak pernah
+ * termuat, canvas tetap 300x150 default). Content-Type dan panjang
+ * diset eksplisit.
+ *
  * Cache-Control no-store: gambar yang sudah diblur tidak boleh tersisa
  * di cache bersama bila lampiran dihapus kemudian.
  */
@@ -43,10 +48,13 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+
   setHeaders(event, {
     'Content-Type': attachment.mime,
+    'Content-Length': String(bytes.byteLength),
     'Cache-Control': 'no-store'
   })
 
-  return blob
+  return bytes
 })

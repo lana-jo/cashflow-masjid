@@ -40,10 +40,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Gambar tidak ditemukan' })
   }
 
+  // Uint8Array, bukan Blob: h3 tidak men-serialisasi Blob menjadi body
+  // biner (pelajaran dari endpoint admin yang gagal memuat gambar).
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+
   setHeaders(event, {
     'Content-Type': attachment.mime,
+    'Content-Length': String(bytes.byteLength),
     'Cache-Control': 'public, max-age=86400, immutable'
   })
 
-  return blob
+  return bytes
 })
