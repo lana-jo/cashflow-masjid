@@ -27,7 +27,12 @@
     "expense": "Pengeluaran",
     "closing": "Saldo akhir",
     "fund": "Dana",
-    "opening_month": "Bulan"
+    "opening_month": "Bulan",
+    "zakat_title": "Penyaluran zakat",
+    "zakat_hint": "Ringkasan per asnaf. Nama penerima tidak ditampilkan.",
+    "zakat_asnaf": "Asnaf",
+    "zakat_count": "Penerima",
+    "amount": "Nominal"
   },
   "balances": {
     "empty": "Belum ada laporan terbit",

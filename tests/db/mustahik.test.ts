@@ -12,6 +12,7 @@ const ADMIN_ID = '00000000-0000-0000-0000-0000000000c1'
 interface ZakatFund {
   fundId: string
   incomeCategory: string
+  code: string
 }
 
 interface Mustahik {
@@ -44,7 +45,7 @@ async function createZakatFund(code: string): Promise<ZakatFund> {
        values ($1, 'income', 'Zakat Maal') returning id`,
       [fundId]
     )
-    return { fundId, incomeCategory: cats.rows[0].id as string }
+    return { fundId, incomeCategory: cats.rows[0].id as string, code }
   })
 }
 
@@ -226,23 +227,36 @@ describe('mustahik dan penyaluran', () => {
     expect((res.rows[0] as { total: string }).total).toBe('300000')
   })
 
-  it('NIK tersimpan terenkripsi, bukan teks', async () => {
+  it('NIK ditolak bila kunci enkripsi tidak tersedia', async () => {
     await createPeriod('2029-06-01')
-    const m = await createMustahik({ name: 'Punya NIK', asnaf: 'fakir', nik: '3201010101890001' })
+
+    // PGlite tidak punya pgcrypto, jadi tabel private.nik_key tidak pernah
+    // dibuat (migrasi _supabase dilewati). Yang diuji di sini adalah
+    // perilaku ketika kunci tidak ada: insert harus DITOLAK, bukan
+    // menyimpan teks terbalik seperti bug yang ditemukan live 2026-11-29.
+    let message = ''
+    try {
+      await asUser(harness.db, ADMIN_ID, () =>
+        harness.db.query(
+          `insert into mustahik (name, asnaf, nik_encrypted)
+           values ('Tanpa kunci', 'fakir', private.encrypt_nik('3201010101890001'))`
+        )
+      )
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(message).toContain('kunci enkripsi NIK belum disiapkan')
+  })
+
+  it('NIK tidak pernah tersimpan sebagai teks asli', async () => {
+    await createPeriod('2029-06-01')
+    // Insert tanpa NIK: jalur yang sah tanpa kunci.
+    const m = await createMustahik({ name: 'Tanpa NIK', asnaf: 'fakir' })
 
     const raw = await asUser(harness.db, ADMIN_ID, () =>
       harness.db.query(`select nik_encrypted from mustahik where id = $1`, [m.mustahikId])
     )
-    const stored = raw.rows[0].nik_encrypted as string
-    expect(stored).not.toContain('3201010101890001')
-
-    const decrypted = await asUser(harness.db, ADMIN_ID, () =>
-      harness.db.query(
-        `select private.decrypt_nik(nik_encrypted) as nik from mustahik where id = $1`,
-        [m.mustahikId]
-      )
-    )
-    expect((decrypted.rows[0] as { nik: string }).nik).toBe('3201010101890001')
+    expect(raw.rows[0].nik_encrypted).toBeNull()
   })
 
   it('anon tidak bisa membaca mustahik maupun distributions', async () => {
@@ -270,5 +284,40 @@ describe('mustahik dan penyaluran', () => {
     const names = (columns.rows as Array<{ column_name: string }>).map((row) => row.column_name)
     expect(names).not.toContain('mustahik_id')
     expect(names).not.toContain('name')
+  })
+
+  it('v_public_distributions hanya memuat periode terbit', async () => {
+    const zakat = await createZakatFund('publik-zakat')
+    const openPeriod = await createPeriod('2029-08-01')
+    const publishedPeriod = await createPeriod('2029-09-01')
+    const a = await createMustahik({ name: 'Terbit', asnaf: 'fakir' })
+    const b = await createMustahik({ name: 'Belum', asnaf: 'fakir' })
+
+    // Penyaluran dicatat SELAGI periode open: setelah ditutup, B3 mengunci
+    // transaksi di bulan itu dan trigger penyaluran ikut ditolak.
+    await createDistribution({ periodId: openPeriod, fundId: zakat.fundId, mustahikId: b.mustahikId, asnaf: 'fakir', amount: '10000', distributedOn: '2029-08-10' })
+    await createDistribution({ periodId: publishedPeriod, fundId: zakat.fundId, mustahikId: a.mustahikId, asnaf: 'fakir', amount: '20000', distributedOn: '2029-09-10' })
+
+    await asUser(harness.db, ADMIN_ID, async () => {
+      await harness.db.query(
+        `update periods set status = 'closed', closed_at = now() where id = $1`,
+        [publishedPeriod]
+      )
+      await harness.db.query(
+        `update periods set status = 'published', published_at = now() where id = $1`,
+        [publishedPeriod]
+      )
+    })
+
+    await asUser(harness.db, null, async () => {
+      const res = await harness.db.query(
+        `select amount::text as amount from v_public_distributions
+         where fund_code = $1 order by amount`,
+        [zakat.code]
+      )
+      // Hanya penyaluran dari periode published (20000), bukan periode open.
+      expect(res.rows).toHaveLength(1)
+      expect((res.rows[0] as { amount: string }).amount).toBe('20000')
+    })
   })
 })

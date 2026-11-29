@@ -26,7 +26,22 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 500, statusMessage: 'Gagal memuat laporan. Coba beberapa saat lagi.' })
     }
 
-    return { month: query.month, funds: data ?? [] }
+    // Penyaluran zakat bulan ini. View publik tidak memuat nama mustahik
+    // (data pribadi); hanya asnaf dan nominal, cukup untuk laporan jamaah.
+    const next = nextMonth(query.month)
+    const { data: distributions, error: distError } = await client
+      .from('v_public_distributions')
+      .select('distribution_id, fund_code, asnaf, amount, distributed_on')
+      .gte('distributed_on', `${query.month}-01`)
+      .lt('distributed_on', next)
+      .order('distributed_on')
+
+    if (distError) {
+      console.error('[public/report:distributions]', distError.message)
+      throw createError({ statusCode: 500, statusMessage: 'Gagal memuat penyaluran. Coba beberapa saat lagi.' })
+    }
+
+    return { month: query.month, funds: data ?? [], distributions: distributions ?? [] }
   }
 
   const { data, error } = await client
@@ -42,3 +57,23 @@ export default defineEventHandler(async (event) => {
 
   return { periods: data ?? [] }
 })
+
+/**
+ * Awal bulan berikutnya, untuk rentang setengah terbuka [awal, akhir).
+ * Sama seperti helper di transactions.get.ts; sengaja lokal karena dua
+ * route ini tidak berbagi modul dan tiga baris tidak sepadan dengan
+ * abstraksi bersama.
+ */
+function nextMonth(month: string): string {
+  const [yearPart, monthPart] = month.split('-')
+  const year = Number(yearPart)
+  const monthNumber = Number(monthPart)
+
+  if (!Number.isFinite(year) || !Number.isFinite(monthNumber)) {
+    return month
+  }
+
+  const nextYear = monthNumber === 12 ? year + 1 : year
+  const nextMonthNumber = monthNumber === 12 ? 1 : monthNumber + 1
+  return `${nextYear}-${String(nextMonthNumber).padStart(2, '0')}-01`
+}

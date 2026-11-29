@@ -60,4 +60,14 @@ describe('formatIDR', () => {
   it('melempar galat di luar rentang aman, bukan kehilangan presisi diam-diam', () => {
     expect(() => formatIDR(9_007_199_254_740_993n, 'id')).toThrow(RangeError)
   })
+
+  it('nilai negatif memakai minus tipografis, bukan hyphen ASCII', () => {
+    // Saldo dana boleh negatif (penyaluran melebihi dana masuk); B6
+    // melarang amount negatif, bukan saldo. Tandanya harus sama dengan
+    // daftar transaksi: U+2212, bukan U+002D.
+    const result = formatIDR(-250_000n, 'id')
+    expect(result.startsWith('−')).toBe(true)
+    expect(result.startsWith('-')).toBe(false)
+    expect(result).toContain('250.000')
+  })
 })

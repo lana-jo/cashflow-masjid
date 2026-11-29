@@ -2,11 +2,84 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **lampiran bukti lengkap, RLS anon teruji, migrasi terpasang di Supabase dev**. M0-M3 selesai.
+Fase saat ini: **mustahik + penyaluran zakat jalan, lampiran lengkap, RLS anon teruji**. M0-M3 dan P1-zakat selesai.
 
 ---
 
 ## [Unreleased]
+
+### Ditambah: modul mustahik dan penyaluran zakat (P1)
+
+| Berkas | Isi |
+| --- | --- |
+| `supabase/migrations/20261129034011_nik_key_helper.sql` | baru: helper enkripsi NIK tanpa jalur cadangan teks, kunci dibaca dari `private.nik_key` |
+| `supabase/migrations/20261129034012_nik_key_seed_supabase.sql` | baru: tabel `private.nik_key` + seed acak 32 byte (hanya Supabase) |
+| `supabase/migrations/20261129035516_mustahik_secure_rpc.sql` | baru: `insert_mustahik_secure`, `update_mustahik_secure`, `read_mustahik_nik`, hanya service_role |
+| `shared/zakat-schemas.ts` | baru: skema zod mustahik, NIK 16 digit, distribusi, label 8 asnaf |
+| `server/api/admin/mustahik/index.get.ts` | baru: daftar mustahik + total penyaluran per orang, tanpa NIK |
+| `server/api/admin/mustahik/index.post.ts` | baru: tambah mustahik lewat RPC, NIK dienkripsi di database |
+| `server/api/admin/mustahik/[id].patch.ts` | baru: ubah mustahik, NIK kosong menghapus |
+| `server/api/admin/mustahik/[id]/nik.get.ts` | baru: baca NIK satu orang, `no-store` |
+| `server/api/admin/distributions/index.get.ts` | baru: daftar penyaluran dengan filter dana/bulan |
+| `server/api/admin/distributions/index.post.ts` | baru: catat penyaluran, periode dicari/dibuat, asnaf dari mustahik |
+| `app/pages/admin/zakat.vue` | baru: halaman mustahik + penyaluran, modal tambah/ubah, NIK tertutup |
+| `app/components/AppIcon.vue` | ikon `zakat` |
+| `app/layouts/admin.vue` | tujuan nav `Zakat` |
+| `server/api/public/report.get.ts` | laporan bulanan menyertakan penyaluran per asnaf |
+| `app/pages/laporan/[month].vue` | seksi "Penyaluran zakat" dikelompokkan per asnaf, tanpa nama |
+| `i18n/locales/id.json`, `en.json` | kunci `report.zakat_*` |
+| `tests/e2e/zakat.spec.ts` | baru: 5 test berurutan (login, halaman, tambah+NIK, penyaluran, keluar) |
+| `tests/db/mustahik.test.ts` | 2 test NIK baru, 1 test view publik per periode |
+
+Alur: bendahara menambah mustahik (NIK opsional, 16 digit), mencatat
+penyaluran dengan memilih dana zakat dan mustahik. Trigger database
+membuat satu transaksi `expense` di dana zakat dengan kategori
+"Penyaluran Zakat", jadi laporan penyaluran dan laporan kas tidak bisa
+berbeda (B4). Laporan bulanan publik menampilkan ringkasan per asnaf
+tanpa nama penerima.
+
+### Diperbaiki: NIK tersimpan sebagai teks terbalik, bukan terenkripsi
+
+Dua kesalahan berlapis membuat `private.encrypt_nik()` tidak pernah
+mengenkripsi apa pun, lalu gagal **tanpa error**:
+
+1. `pgp_sym_encrypt` dipasang Supabase di skema `extensions`, sedangkan
+   `search_path` fungsi hanya `public, pg_temp`. Fungsinya tidak
+   ditemukan, `exception when undefined_function` menangkapnya, lalu
+   jatuh ke cadangan `convert_to(reverse(nik))`.
+2. `current_setting('app.nik_key')` tidak pernah di-set kode mana pun,
+   jadi kunci enkripsi NULL.
+
+Terverifikasi live 2026-11-29: `encrypt_nik('1234567890123456')`
+menghasilkan byte `"6543..."` yang bisa dibalik siapa pun.
+
+Perbaikan: `search_path` memuat `extensions`, kunci disimpan di
+`private.nik_key` (di-revoke dari semua role aplikasi), dan **tidak ada
+lagi jalur cadangan**: kunci kosong membuat insert ditolak. Round-trip
+terverifikasi live (`decrypt(encrypt(x)) = x`), dan NIK tersimpan 82 byte
+biner, bukan teks.
+
+### Diperbaiki: saldo negatif memakai hyphen, bukan minus tipografis
+
+Dana zakat bisa bersaldo negatif (penyaluran melebihi dana masuk; B6
+melarang `amount` negatif, bukan saldo). `formatIDR` mengembalikan
+`-Rp 250.000` dengan hyphen ASCII, tidak konsisten dengan daftar
+transaksi yang memakai `−` (U+2212, DESIGN §6 butir 5). Kini setiap
+tanda minus dari `Intl` diganti minus tipografis, dengan test.
+
+### Diuji: modul zakat
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `pnpm vitest run` | 131/131 hijau |
+| `pnpm exec playwright test` | 16/16 hijau (6 publik, 5 admin, 5 zakat) |
+| NIK di database dev | 82 byte biner, tidak memuat digit NIK (live) |
+| Round-trip enkripsi | `decrypt(encrypt(x)) = x` (live, lewat fungsi definer sementara yang sudah dihapus) |
+| Anon baca `mustahik`/`distributions` | `permission denied` (live) |
+| Anon panggil RPC mustahik | tidak bisa (hanya service_role) |
+| Penyaluran di laporan publik | tampil hanya setelah periode terbit, tanpa nama mustahik (live) |
+| `pnpm exec vue-tsc`, `pnpm lint`, `pnpm build` | bersih |
+| `grep -r "service_role" .output/public/` | kosong |
 
 ### Ditambah: lampiran bukti transaksi lengkap dari unggah sampai terbit
 

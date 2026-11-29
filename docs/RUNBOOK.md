@@ -236,3 +236,45 @@ berbagi jaring pengaman.
 | `20261128224044_rpc_permissions` | `close_period`/`publish_period` hanya service role |
 | `20261128224735_receipts_bucket_storage` | bucket `receipts` privat + policy |
 | `20261128231032_attachment_read_policy_fix_storage` | policy baca memakai fungsi security definer |
+
+---
+
+## 6. Modul zakat
+
+| Tugas | Frekuensi | Pelaksana |
+| --- | --- | --- |
+| Daftarkan mustahik baru | saat ada penerima baru | bendahara |
+| Catat penyaluran | setiap zakat disalurkan | bendahara |
+| Aktifkan/nonaktifkan mustahik | saat penerima berubah status | bendahara |
+
+### 6.1 Menambah mustahik
+
+1. Admin → **Zakat** → Tambah mustahik.
+2. Isi nama, pilih asnaf, NIK 16 digit (opsional), alamat dan telepon bila perlu.
+3. NIK disimpan **terenkripsi di database** dan tidak tampil di daftar.
+   Untuk memeriksa, tekan **Lihat NIK**; hanya empat digit terakhir yang
+   ditampilkan, dan tombol **Sembunyikan NIK** mengembalikannya.
+
+**Bila NIK ditolak dengan "kunci enkripsi NIK belum disiapkan"**: kunci
+di `private.nik_key` hilang atau kosong. Ini kegagalan yang disengaja,
+bukan bug: NIK tidak disimpan sama sekali daripada tersimpan terbaca.
+Pulihkan dengan menjalankan migrasi seed kunci, jangan mengisi kolom
+`nik_encrypted` manual.
+
+### 6.2 Mencatat penyaluran
+
+1. Pada baris mustahik, tekan **Salurkan**, atau tombol **Catat penyaluran**.
+2. Pilih dana zakat, mustahik, isi nominal dan tanggal.
+3. Sistem membuat satu transaksi pengeluaran "Penyaluran Zakat" di dana
+   itu. Angka laporan penyaluran dan laporan kas tidak bisa berbeda (B4).
+
+Penyaluran **ditolak** bila periodenya sudah ditutup. Catat di bulan
+berjalan, atau buka penyesuaian di periode berikutnya dengan catatan.
+Pengeluaran zakat manual **tidak mungkin** dibuat dari halaman
+Transaksi; satu-satunya pintu keluar uang zakat adalah penyaluran.
+
+### 6.3 Yang tampil ke publik
+
+Laporan bulanan menampilkan ringkasan per asnaf (jumlah penerima dan
+nominal) **hanya setelah periode terbit**. Nama penerima tidak pernah
+tampil di halaman publik mana pun.

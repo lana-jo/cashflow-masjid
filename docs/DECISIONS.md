@@ -420,3 +420,44 @@ dengan server yang sudah berjalan pada port yang sama.
    seluler tetap diuji di `public.spec.ts` pada lebar 390px.
 4. Kredensial dari env; tanpa keduanya test admin dilewati agar CI tanpa
    akun dev tetap hijau.
+
+## D27. NIK: kunci di database, gagal keras, tanpa jalur cadangan
+
+**Keputusan**: kunci enkripsi NIK disimpan di `private.nik_key` (satu
+baris, di-revoke dari semua role aplikasi), helper `encrypt_nik()` /
+`decrypt_nik()` memuat skema `extensions` di `search_path` dan MELEMPAR
+bila kunci kosong. Tidak ada jalur cadangan yang "berhasil" tanpa
+enkripsi.
+
+**Alasan**: versi sebelumnya punya dua kegagalan berlapis yang
+menghasilkan teks terbalik tanpa error (lihat CHANGELOG). Jalur cadangan
+"supaya insert tidak gagal" justru sumber bug itu: ia mengubah kegagalan
+yang terlihat menjadi kebocoran yang senyap. Prinsipnya: NIK terbaca
+jauh lebih buruk daripada insert gagal.
+
+**Konsekuensi**:
+
+1. Kunci dibuat sekali oleh migrasi seed (hanya Supabase; PGlite tidak
+   punya pgcrypto). Rotasi kunci belum ada UI-nya; bila perlu, dekripsi
+   ulang semua baris dalam satu transaksi manual.
+2. NIK tidak pernah ditulis lewat insert langsung pada kolom
+   `nik_encrypted`. Semua jalur lewat RPC (`insert_mustahik_secure`,
+   `update_mustahik_secure`, `read_mustahik_nik`), hanya service_role.
+3. Test PGlite menguji perilaku "kunci tidak ada": insert harus ditolak.
+   Ini test yang akan menangkap regresi bila suatu hari ada yang
+   menambah jalur cadangan kembali.
+
+## D28. Modul zakat: asnaf diambil dari mustahik, periode dari tanggal
+
+**Keputusan**: endpoint distribusi tidak menerima `asnaf` dari klien;
+nilainya dibaca dari mustahik yang dipilih. Periode dicari dari
+`distributed_on` dan dibuat bila belum ada, sebelum insert.
+
+**Alasan**: klien bisa mengirim asnaf yang berbeda dari mustahiknya;
+trigger database memang menolak itu, tapi lebih baik tidak pernah
+terkirim. Distribusi butuh `period_id` NOT NULL, sedangkan trigger
+transaksi biasa yang mengisi periode berjalan setelah baris dibuat;
+untuk distribusi, periode harus ada lebih dulu.
+
+**Konsekuensi**: penyaluran di bulan yang periodenya sudah ditutup
+ditolak dengan pesan jelas sebelum menyentuh trigger transaksi.

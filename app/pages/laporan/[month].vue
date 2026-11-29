@@ -18,6 +18,13 @@ interface ReportResponse {
     total_expense: string
     closing_balance: string
   }>
+  distributions?: Array<{
+    distribution_id: string
+    fund_code: string
+    asnaf: string
+    amount: string
+    distributed_on: string
+  }>
 }
 
 const route = useRoute()
@@ -59,6 +66,42 @@ const totalExpense = computed(() =>
 const totalClosing = computed(() =>
   (data.value?.funds ?? []).reduce((sum, fund) => sum + BigInt(fund.closing_balance), 0n)
 )
+
+// Penyaluran dikelompokkan per asnaf. Nama mustahik sengaja tidak ada
+// di data ini; laporan jamaah hanya perlu tahu berapa per golongan.
+const distributions = computed(() => data.value?.distributions ?? [])
+
+interface AsnafGroup { asnaf: string, count: number, total: string }
+
+const distributionByAsnaf = computed<AsnafGroup[]>(() => {
+  const groups = new Map<string, { count: number, total: bigint }>()
+  for (const row of distributions.value) {
+    const current = groups.get(row.asnaf) ?? { count: 0, total: 0n }
+    current.count += 1
+    current.total += BigInt(row.amount)
+    groups.set(row.asnaf, current)
+  }
+  return [...groups.entries()]
+    .map(([asnaf, value]) => ({ asnaf, count: value.count, total: value.total.toString() }))
+    .sort((a, b) => a.asnaf.localeCompare(b.asnaf))
+})
+
+const asnafNames: Record<string, { id: string, en: string }> = {
+  fakir: { id: 'Fakir', en: 'Fakir' },
+  miskin: { id: 'Miskin', en: 'Miskin' },
+  amil: { id: 'Amil', en: 'Amil' },
+  muallaf: { id: 'Muallaf', en: 'Muallaf' },
+  riqab: { id: 'Riqab', en: 'Riqab' },
+  gharim: { id: 'Gharim', en: 'Gharim' },
+  fisabilillah: { id: 'Fisabilillah', en: 'Fisabilillah' },
+  ibnu_sabil: { id: 'Ibnu sabil', en: 'Ibnu sabil' }
+}
+
+function asnafLabel(value: string): string {
+  const entry = asnafNames[value]
+  if (!entry) return value
+  return locale.value === 'en' ? entry.en : entry.id
+}
 </script>
 
 <template>
@@ -156,6 +199,53 @@ const totalClosing = computed(() =>
           </tr>
         </tbody>
       </table>
+
+      <!-- Penyaluran zakat bulan ini. Nama mustahik tidak pernah tampil
+           (data pribadi); ringkasan per asnaf sudah cukup untuk jamaah. -->
+      <div
+        v-if="distributions.length > 0"
+        class="km-rule pt-5"
+      >
+        <h2 class="km-eyebrow">
+          {{ t('report.zakat_title') }}
+        </h2>
+        <p class="mt-1 text-sm text-ink-muted">
+          {{ t('report.zakat_hint') }}
+        </p>
+
+        <table class="mt-3 w-full border-collapse text-left text-sm">
+          <caption class="sr-only">
+            {{ t('report.zakat_title') }} {{ monthLabel(month) }}
+          </caption>
+          <thead>
+            <tr class="border-b border-line-strong">
+              <th scope="col" class="py-2 pr-4 font-medium">{{ t('report.zakat_asnaf') }}</th>
+              <th scope="col" class="py-2 pr-4 text-right font-medium">{{ t('report.zakat_count') }}</th>
+              <th scope="col" class="py-2 text-right font-medium">{{ t('report.amount') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="group in distributionByAsnaf"
+              :key="group.asnaf"
+              class="border-b border-line"
+            >
+              <th
+                scope="row"
+                class="py-2.5 pr-4 font-normal"
+              >
+                {{ asnafLabel(group.asnaf) }}
+              </th>
+              <td class="tnum py-2.5 pr-4 text-right">
+                {{ group.count }}
+              </td>
+              <td class="tnum py-2.5 text-right text-clay">
+                − {{ amount(group.total) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>

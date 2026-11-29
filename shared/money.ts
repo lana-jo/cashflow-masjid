@@ -67,9 +67,16 @@ export function formatIDR(amount: bigint, locale: 'id' | 'en'): string {
     throw new RangeError('Nominal di luar rentang tampilan yang aman')
   }
 
-  return new Intl.NumberFormat(locale === 'id' ? 'id-ID' : 'en-US', {
+  const formatted = new Intl.NumberFormat(locale === 'id' ? 'id-ID' : 'en-US', {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0
   }).format(asNumber)
+
+  // Intl memakai hyphen ASCII untuk nilai negatif ("-Rp 250.000"). Saldo
+  // zakat bisa negatif bila penyaluran melebihi dana masuk (tidak
+  // dilarang B6, karena B6 melarang amount negatif, bukan saldo). Tanda
+  // minus tampilan diganti minus tipografis (DESIGN §6 butir 5) supaya
+  // konsisten dengan daftar transaksi yang sudah memakai "−".
+  return formatted.replace(/^-/, '−')
 }

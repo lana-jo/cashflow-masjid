@@ -27,7 +27,12 @@
     "expense": "Expense",
     "closing": "Closing balance",
     "fund": "Fund",
-    "opening_month": "Month"
+    "opening_month": "Month",
+    "zakat_title": "Zakat distribution",
+    "zakat_hint": "Summary by asnaf. Recipient names are not shown.",
+    "zakat_asnaf": "Asnaf",
+    "zakat_count": "Recipients",
+    "amount": "Amount"
   },
   "balances": {
     "empty": "No published reports",

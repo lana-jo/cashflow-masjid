@@ -11,10 +11,11 @@ const { data, status, error } = await useFetch('/api/admin/me', {
   lazy: true
 })
 
-const navItems: Array<{ to: string, icon: 'ledger' | 'periods' | 'funds' | 'export' | 'settings', label: string }> = [
+const navItems: Array<{ to: string, icon: 'ledger' | 'periods' | 'funds' | 'zakat' | 'export' | 'settings', label: string }> = [
   { to: '/admin/transactions', icon: 'ledger', label: 'Transaksi' },
   { to: '/admin/periods', icon: 'periods', label: 'Periode' },
   { to: '/admin/funds', icon: 'funds', label: 'Dana' },
+  { to: '/admin/zakat', icon: 'zakat', label: 'Zakat' },
   { to: '/admin/export', icon: 'export', label: 'Ekspor' },
   { to: '/admin/settings', icon: 'settings', label: 'Pengaturan' }
 ]
