@@ -397,7 +397,7 @@ Secret yang dibutuhkan: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABA
 
 Uji RLS adalah yang paling penting dan paling sering dilewatkan. Tanpa itu, "aman" hanya klaim.
 
-**Status E2E 2026-11-29**: 11 test hijau. `public.spec.ts` (6, tanpa
+**Status E2E 2026-11-29 (awal)**: 11 test hijau. `public.spec.ts` (6, tanpa
 kredensial) dan `admin-flow.spec.ts` (5, butuh `E2E_ADMIN_EMAIL` dan
 `E2E_ADMIN_PASSWORD`). Yang **belum** tercakup E2E: transfer lewat UI,
 penutupan buku yang benar-benar berhasil, laporan ID/EN dicocokkan
@@ -408,6 +408,21 @@ hidrasi, endpoint gambar mengembalikan Blob (gambar tidak termuat), dan
 rate limit login tidak pernah direset setelah login berhasil. Ketiganya
 tetap di dokumentasi CHANGELOG sebagai pengingat bahwa E2E bukan
 formalitas.
+
+**Status E2E 2026-11-29 (diperbarui)**: 23 test hijau. Sejak putaran
+sebelumnya, dua klaim inti kini dibuktikan mesin, bukan hanya "halaman
+terbuka":
+
+1. **Angka laporan benar** (`report-match.spec.ts`): tiga angka masuk,
+   satu keluar, hitung manual dari daftar transaksi admin, tutup buku,
+   lalu bandingkan dengan laporan publik. Sama persis, termasuk
+   aritmetika saldo dan format di halaman.
+2. **Transfer dua kaki** (`transfer.spec.ts`): kedua kaki muncul di
+   daftar dengan jenis keluar/masuk dan nominal sama; `transfer_id` sama
+   terverifikasi live.
+
+Yang **masih belum** tercakup E2E: impor 200 baris sebagai uji beban,
+batalkan batch impor, rotasi kunci NIK, dan CSP nonce di produksi.
 
 ---
 

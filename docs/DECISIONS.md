@@ -497,3 +497,31 @@ admin memetakan secara eksplisit.
 database **dan** dalam batch, supaya berkas yang berisi baris kembar
 sendiri tidak lolos separuh. Baris masuk sebagai **draft**, jadi kesalahan
 masih bisa diperbaiki sebelum terbit.
+
+## D31. Test laporan membuktikan angka, bukan sekadar halaman terbuka
+
+**Keputusan**: `tests/e2e/report-match.spec.ts` membuat transaksi nyata
+dengan angka tidak bulat, menghitung sendiri dari daftar transaksi admin,
+menutup buku, lalu membandingkan laporan publik dengan hitungan manual.
+Bulan tujuan unik per run.
+
+**Alasan**: seluruh nilai aplikasi ini bergantung pada satu janji: angka
+yang terbit sama dengan kas. Test yang hanya memeriksa "halaman laporan
+merender" tidak membuktikan apa pun tentang janji itu. Membandingkan
+halaman dengan dirinya sendiri (misalnya lewat snapshot) juga tidak:
+kedua sisi bisa salah bersama.
+
+**Konsekuensi**:
+
+1. Sumber kedua harus independen dari snapshot: daftar transaksi admin,
+   dihitung dengan `BigInt` di test. Bug "snapshot memakai query berbeda"
+   akan tertangkap.
+2. Supabase mengirim `bigint` sebagai JSON number, sedangkan hitungan
+   manual memakai string. Perbandingan dinormalisasi ke string; percobaan
+   pertama gagal karena `"284000" !== 284000`, bukan karena angka salah.
+3. Bulan harus unik per run: B3 mengunci transaksi di periode yang sudah
+   ditutup permanen, jadi bulan tetap akan gagal pada run kedua.
+   Terverifikasi dua run berurutan.
+4. Test ini mengotori database dev dengan periode terbit di masa depan
+   (2032+). Itu disengaja: tidak ada cara membatalkan B3, dan periode
+   nyata di masa lalu tidak boleh dipakai.

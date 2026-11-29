@@ -194,6 +194,14 @@ function openDelete(row: TransactionRow) {
 }
 
 function openTransfer() {
+  // Isi kedua select dengan dua dana pertama yang berbeda; tanpa ini
+  // select kosong dan tombol "Catat transfer" disabled sampai pengguna
+  // memilih manual, padahal form tambah transaksi sudah prefill.
+  const [first, second] = funds.value
+  transferForm.fromFundId = first?.id ?? ''
+  transferForm.toFundId = second?.id ?? ''
+  transferForm.amount = ''
+  transferForm.description = ''
   rowModal.value = { mode: 'transfer' }
 }
 

@@ -8,6 +8,47 @@ Fase saat ini: **P1 selesai: zakat, impor, ekspor XLSX, galeri, cetak A4**. M0-M
 
 ## [Unreleased]
 
+### Ditambah: test yang membuktikan angka laporan benar
+
+Test yang tadinya tidak ada: **laporan publik dicocokkan dengan hitungan
+manual**, bukan hanya "halaman tampil tanpa galat".
+
+| Langkah | Bukti |
+| --- | --- |
+| Transaksi baru dibuat lewat API (3 masuk, 1 keluar, angka tidak bulat) | sengaja `137500 + 82500 + 64000` supaya salah satuan terlihat |
+| Hitung manual dari daftar transaksi admin | sumber kedua selain snapshot |
+| Tutup buku + terbitkan | snapshot dibuat database |
+| Bandingkan laporan publik dengan hitungan manual | sama persis |
+| Aritmetika saldo | `awal + masuk − keluar = akhir` |
+| Halaman `/laporan/[bulan]` | menampilkan angka yang sama, terformat |
+
+`tests/e2e/report-match.spec.ts`. Bulan unik per run (slot 96 bulan dari
+epoch), karena B3 mengunci transaksi di bulan yang sudah ditutup
+permanen; dua run berurutan terverifikasi lolos.
+
+### Diperbaiki: tombol "Catat transfer" disabled saat modal dibuka
+
+`openTransfer()` tidak mengisi `fromFundId`/`toFundId`, sehingga kedua
+select kosong dan tombol submit disabled sampai pengguna memilih manual.
+Ditemukan saat menulis test transfer: modal terbuka tapi tidak bisa
+dikirim. Sekarang kedua select diisi dua dana pertama yang berbeda, dan
+isian nominal/keterangan dikosongkan setiap kali modal dibuka.
+
+`tests/e2e/transfer.spec.ts` membuktikan kedua kaki transfer muncul di
+daftar dengan jenis keluar/masuk dan nominal sama. Terverifikasi live:
+setiap `transfer_id` punya tepat 2 kaki dengan nominal identik (B5).
+
+### Diuji
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `pnpm exec playwright test` | 23/23 hijau (2 test baru: cocok angka laporan, transfer UI) |
+| `pnpm vitest run` | 173/173 |
+| Laporan vs hitung manual | sama persis (live) |
+| Transfer | 2 kaki, nominal sama (live) |
+| `vue-tsc`, `lint`, `build` | bersih |
+
+### Ditambah: P1 lengkap (impor, ekspor XLSX, galeri, cetak A4)
 ### Ditambah: P1 lengkap (impor, ekspor XLSX, galeri, cetak A4)
 
 | Berkas | Isi |
