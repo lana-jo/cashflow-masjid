@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
 
   const { data, error } = await admin
     .from('attachments')
-    .select('id, storage_path, mime, size_bytes, redaction_status, caption, width, height, created_at')
+    .select('id, storage_path, mime, size_bytes, redaction_status, caption, is_gallery, width, height, created_at')
     .eq('transaction_id', id)
     .order('created_at')
 

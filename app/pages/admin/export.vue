@@ -53,6 +53,32 @@ async function downloadCsv() {
   }
 }
 
+async function downloadXlsx() {
+  downloading.value = 'xlsx'
+  feedback.value = ''
+  try {
+    const params = new URLSearchParams()
+    if (from.value) params.set('from', from.value)
+    if (to.value) params.set('to', to.value)
+    const response = await fetch(`/api/admin/export/xlsx?${params.toString()}`)
+    if (!response.ok) {
+      throw new Error(`Server menolak ekspor (${response.status})`)
+    }
+
+    const blob = await response.blob()
+    const filename = parseFilename(response.headers.get('Content-Disposition')) ?? 'keuangan-masjid.xlsx'
+    saveBlob(blob, filename)
+
+    feedbackTone.value = 'ok'
+    feedback.value = 'Berkas XLSX diunduh: sheet Ringkasan dan Transaksi'
+  } catch (err) {
+    feedbackTone.value = 'error'
+    feedback.value = err instanceof Error ? err.message : 'Ekspor gagal'
+  } finally {
+    downloading.value = ''
+  }
+}
+
 async function downloadJson() {
   downloading.value = 'json'
   feedback.value = ''
@@ -185,6 +211,25 @@ function saveBlob(blob: Blob, filename: string) {
         {{ downloading === 'csv' ? 'Menyiapkan...' : 'Unduh CSV' }}
       </button>
     </form>
+
+    <div class="flex flex-col gap-3">
+      <h2 class="km-eyebrow">
+        Ekspor XLSX
+      </h2>
+      <p class="text-sm text-ink-muted">
+        Dua sheet: Ringkasan (saldo per dana) dan Transaksi. Nominal
+        tersimpan sebagai angka sehingga bisa langsung dijumlahkan di Excel.
+        Rentang tanggal memakai isian di form CSV di atas.
+      </p>
+      <button
+        type="button"
+        :disabled="downloading !== ''"
+        class="km-btn km-btn-secondary self-start"
+        @click="downloadXlsx"
+      >
+        {{ downloading === 'xlsx' ? 'Menyiapkan...' : 'Unduh XLSX' }}
+      </button>
+    </div>
 
     <div class="flex flex-col gap-3">
       <h2 class="km-eyebrow">

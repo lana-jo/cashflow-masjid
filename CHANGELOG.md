@@ -2,12 +2,86 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **mustahik + penyaluran zakat jalan, lampiran lengkap, RLS anon teruji**. M0-M3 dan P1-zakat selesai.
+Fase saat ini: **P1 selesai: zakat, impor, ekspor XLSX, galeri, cetak A4**. M0-M3 dan P1 selesai.
 
 ---
 
 ## [Unreleased]
 
+### Ditambah: P1 lengkap (impor, ekspor XLSX, galeri, cetak A4)
+
+| Berkas | Isi |
+| --- | --- |
+| `shared/csv-parse.ts` | baru: parser CSV RFC 4180, deteksi pemisah `;`/`,`, BOM, kutip ganda, baris baru dalam sel |
+| `shared/import-mapping.ts` | baru: tebak peran kolom dari header ID/EN, normalisasi tanggal dan arah, validasi per baris, kunci dedup |
+| `shared/gsheet-url.ts` | baru: normalisasi URL Google Sheets, allowlist host, tolak http dan pola salah (pencegahan SSRF) |
+| `shared/xlsx.ts` | baru: pembentuk XLSX tanpa dependensi (ZIP + XML), sel angka, escape XML, banyak sheet |
+| `server/api/admin/import/index.post.ts` | baru: pratinjau dan commit impor, dedup ke DB dan dalam batch, catat `import_batches`, tanpa membuat dana/kategori |
+| `server/api/admin/export/xlsx.get.ts` | baru: sheet Ringkasan + Transaksi, nominal sebagai angka |
+| `server/api/public/gallery.get.ts` | baru: daftar foto galeri publik |
+| `supabase/migrations/20261129050315_attachment_gallery_flag.sql` | baru: kolom `is_gallery`, view `v_public_gallery` |
+| `app/pages/admin/import.vue` | baru: unggah CSV atau URL Sheets, pratinjau pemetaan dan galat per baris, commit |
+| `app/pages/galeri.vue` | baru: grid foto kegiatan |
+| `app/pages/admin/export.vue` | tombol Unduh XLSX |
+| `app/pages/admin/transactions.vue` | tombol "Tampilkan di galeri" per lampiran |
+| `app/pages/laporan/[month].vue` | seksi penyaluran zakat, tombol Cetak, stylesheet A4 lengkap |
+| `app/layouts/admin.vue`, `default.vue` | nav Impor, galeri di panel Lainnya |
+| `app/components/AppIcon.vue` | ikon `import` |
+
+#### Impor
+
+Dua langkah: pratinjau (`commit=false`) mengembalikan pemetaan, ringkasan,
+dan galat per baris; commit menyimpan baris valid sebagai **draft** dan
+mencatat `import_batches` dengan `error_log`. Yang **tidak** dilakukan:
+membuat dana atau kategori otomatis, karena itu cara tercepat
+mengacaukan laporan (SPEC §8.1).
+
+Dedup: `(tanggal, nominal, dana, keterangan ternormalisasi)` dibandingkan
+dengan database **dan** di dalam batch. Impor ulang berkas yang sama
+menghasilkan 0 valid, N duplikat (terverifikasi E2E).
+
+Google Sheets: hanya `https://docs.google.com/spreadsheets/d/{id}`,
+`redirect: 'manual'`, timeout 10 detik, batas 5 MB. Redirect ke host lain
+ditolak, bukan diikuti.
+
+#### Ekspor XLSX
+
+Dibentuk `shared/xlsx.ts` (ZIP + XML, tanpa SheetJS) karena aturan
+§3.4.4 melarang dependensi yang membengkakkan bundle tanpa alasan.
+Terverifikasi dengan `python3 zipfile` (`testzip()` OK) dan parser XML:
+semua entri valid, dua sheet, angka sebagai `<v>` bukan teks.
+
+#### Galeri
+
+Foto bukti **tidak** otomatis masuk galeri. Bendahara menandai per foto
+(`is_gallery`), dan foto baru tampil setelah transaksinya terbit dan
+redaksinya selesai. View `v_public_gallery` menyaring ketiganya.
+
+#### Cetak A4
+
+`@page { size: A4; margin: 16mm 14mm }`, navigasi/header/tombol
+disembunyikan saat cetak, baris tabel tidak terpotong antar halaman.
+PDF dibuat dari dialog cetak browser (aturan §3.4.3: ekspor berat di
+klien). Terverifikasi: `page.pdf()` menghasilkan MediaBox
+595,92 × 842,88 pt = A4.
+
+### Diuji: P1
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `pnpm vitest run` | 173/173 hijau (42 test baru: CSV parse 12, import mapping 22, XLSX 7, galeri RLS 1) |
+| `pnpm exec playwright test` | 19/19 hijau (galeri, impor, zakat, admin, publik) |
+| Impor CSV nyata | 4 baris → 2 valid, 2 bermasalah dengan pesan jelas; commit 2 draft; impor ulang 0 valid / 2 duplikat |
+| `import_batches` | tercatat: `uji.csv / csv / 4 / 2 / 2` |
+| XLSX | `zipfile.testzip()` OK, dua sheet, XML valid |
+| URL Sheets berbahaya | `evil.example`, `docs.google.com.evil.example`, `http://`, path salah: semua ditolak |
+| PDF A4 | MediaBox 595,92 × 842,88 pt |
+| Galeri publik | 0 sebelum terbit, 1 sesudah, tanpa nama/angka keuangan |
+| Galeri 320/390/1440px | tanpa overflow, 2/2/4 kolom, nav 56px |
+| `vue-tsc`, `lint`, `build` | bersih |
+| `grep service_role .output/public/` | kosong |
+
+### Ditambah: modul mustahik dan penyaluran zakat (P1)
 ### Ditambah: modul mustahik dan penyaluran zakat (P1)
 
 | Berkas | Isi |

@@ -469,7 +469,7 @@ Sisa milestone:
 
 Total P0 (M0–M4) sekitar 11 jam berurutan. Perkiraan, bukan janji.
 
-**Status M5 (bagian 1) pada 2026-11-29: mustahik + penyaluran zakat selesai dan terverifikasi end-to-end.** Yang terbukti: tambah mustahik dengan NIK terenkripsi (82 byte biner di database, bukan teks), NIK tampil tertutup (empat digit terakhir), penyaluran membuat transaksi `expense` otomatis di dana zakat, penyaluran tampil di laporan publik hanya setelah periode terbit dan tanpa nama mustahik. 16/16 E2E hijau (termasuk 5 test zakat), 131/131 unit test hijau, anon ditolak di tabel dan RPC (live). **Yang belum**: impor CSV/XLSX/Sheets, ekspor XLSX/PDF, halaman galeri.
+**Status M5 (bagian 1) pada 2026-11-29: mustahik + penyaluran zakat selesai dan terverifikasi end-to-end.** Yang terbukti: tambah mustahik dengan NIK terenkripsi (82 byte biner di database, bukan teks), NIK tampil tertutup (empat digit terakhir), penyaluran membuat transaksi `expense` otomatis di dana zakat, penyaluran tampil di laporan publik hanya setelah periode terbit dan tanpa nama mustahik. 16/16 E2E hijau (termasuk 5 test zakat), 131/131 unit test hijau, anon ditolak di tabel dan RPC (live). **Status P1 selesai pada 2026-11-29**: zakat (mustahik + penyaluran), impor CSV dan Google Sheets, ekspor XLSX, halaman galeri, cetak A4. Yang **belum**: impor berkas XLSX (format XLSX sebagai sumber, bukan tujuan), batalkan batch impor lewat UI, impor 200 baris sebagai uji beban.
 
 ---
 

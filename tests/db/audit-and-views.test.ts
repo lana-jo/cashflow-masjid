@@ -305,3 +305,51 @@ describe('view publik', () => {
     expect((res.rows[0] as { b: string }).b).toBe(batchId)
   })
 })
+
+describe('view galeri publik', () => {
+  it('hanya memuat lampiran galeri yang terbit dan sudah diredaksi', async () => {
+    // Tiga lampiran di satu transaksi: satu galeri+redacted (tampil),
+    // satu galeri+pending (tidak tampil), satu bukan galeri (tidak tampil).
+    const fund = await asUser(harness.db, ADMIN_ID, async () => {
+      const res = await harness.db.query(
+        `insert into funds (code, name, kind) values ($1, $2, 'umum') returning id`,
+        ['galeri-fund', 'Dana Galeri']
+      )
+      const fundId = res.rows[0].id as string
+      const cat = await harness.db.query(
+        `insert into categories (fund_id, direction, name) values ($1, 'income', 'Masuk') returning id`,
+        [fundId]
+      )
+      return { fundId, categoryId: cat.rows[0].id as string }
+    })
+
+    const txId = await asUser(harness.db, ADMIN_ID, async () => {
+      const res = await harness.db.query(
+        `insert into transactions (fund_id, category_id, type, amount, occurred_on, description, status)
+         values ($1, $2, 'income', 10000, '2030-01-05', 'kegiatan', 'published') returning id`,
+        [fund.fundId, fund.categoryId]
+      )
+      return res.rows[0].id as string
+    })
+
+    await asUser(harness.db, ADMIN_ID, async () => {
+      for (const [path, redaction, gallery] of [
+        ['gallery/show.webp', 'redacted', true],
+        ['gallery/pending.webp', 'pending', true],
+        ['gallery/hidden.webp', 'redacted', false]
+      ] as const) {
+        await harness.db.query(
+          `insert into attachments (transaction_id, storage_path, mime, size_bytes, redaction_status, is_gallery)
+           values ($1, $2, 'image/webp', 30000, $3, $4)`,
+          [txId, path, redaction, gallery]
+        )
+      }
+    })
+
+    await asUser(harness.db, null, async () => {
+      const res = await harness.db.query(`select storage_path from v_public_gallery`)
+      const paths = (res.rows as Array<{ storage_path: string }>).map((row) => row.storage_path)
+      expect(paths).toEqual(['gallery/show.webp'])
+    })
+  })
+})

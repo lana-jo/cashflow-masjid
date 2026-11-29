@@ -4,7 +4,8 @@
     "report": "Laporan",
     "donate": "Donasi",
     "transactions": "Transaksi",
-    "admin": "Admin"
+    "admin": "Admin",
+    "gallery": "Galeri"
   },
   "home": {
     "title": "Laporan Keuangan",
@@ -81,5 +82,13 @@
     "income": "Pemasukan",
     "expense": "Pengeluaran"
   },
-  "brand": "Laporan Keuangan"
+  "brand": "Laporan Keuangan",
+  "gallery": {
+    "title": "Galeri kegiatan",
+    "subtitle": "Dokumentasi kegiatan masjid dari foto yang dibagikan pengurus.",
+    "photo_alt": "Foto kegiatan masjid",
+    "empty": "Belum ada foto kegiatan",
+    "empty_hint": "Foto muncul setelah bendahara menandainya sebagai dokumentasi kegiatan dan transaksinya terbit.",
+    "unavailable": "Galeri belum bisa dimuat. Coba muat ulang beberapa saat lagi."
+  }
 }

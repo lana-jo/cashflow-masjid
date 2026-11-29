@@ -5,11 +5,15 @@ const idParams = z.object({ id: z.string().uuid() })
 const attachmentParams = z.object({ attachmentId: z.string().uuid() })
 
 const patchSchema = z.object({
-  // Hanya redaksi yang bisa diubah dari sini. Kapten dan ukuran tidak,
-  // karena mengubahnya setelah terbit mengubah arti bukti.
-  redactionStatus: z.enum(['pending', 'redacted', 'no_pii']),
-  caption: z.string().max(300).optional()
-})
+  redactionStatus: z.enum(['pending', 'redacted', 'no_pii']).optional(),
+  caption: z.string().max(300).nullable().optional(),
+  // Menandai foto sebagai dokumentasi kegiatan. Foto ini muncul di
+  // /galeri publik setelah transaksinya terbit dan redaksinya selesai.
+  isGallery: z.boolean().optional()
+}).refine(
+  (value) => value.redactionStatus !== undefined || value.caption !== undefined || value.isGallery !== undefined,
+  { message: 'Tidak ada kolom yang diubah' }
+)
 
 /**
  * Mengubah status redaksi satu lampiran. 'pending' berarti belum boleh
@@ -30,15 +34,17 @@ export default defineEventHandler(async (event) => {
 
   const admin = useAdminClient()
 
-  const patch: Record<string, unknown> = { redaction_status: body.redactionStatus }
+  const patch: Record<string, unknown> = {}
+  if (body.redactionStatus !== undefined) patch.redaction_status = body.redactionStatus
   if (body.caption !== undefined) patch.caption = body.caption
+  if (body.isGallery !== undefined) patch.is_gallery = body.isGallery
 
   const { data, error } = await admin
     .from('attachments')
     .update(patch)
     .eq('id', attachmentId)
     .eq('transaction_id', id)
-    .select('id, redaction_status')
+    .select('id, redaction_status, is_gallery')
     .single()
 
   if (error || !data) {
@@ -48,5 +54,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return { id: data.id, redactionStatus: data.redaction_status }
+  return {
+    id: data.id,
+    redactionStatus: data.redaction_status,
+    isGallery: data.is_gallery
+  }
 })

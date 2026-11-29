@@ -102,6 +102,13 @@ function asnafLabel(value: string): string {
   if (!entry) return value
   return locale.value === 'en' ? entry.en : entry.id
 }
+
+// PDF dibuat dari dialog cetak browser (Ctrl/Cmd+P memakai stylesheet
+// A4 di bawah), bukan pustaka PDF: tidak menambah dependensi, dan
+// pengguna bisa memilih "Simpan sebagai PDF".
+function printReport() {
+  window.print()
+}
 </script>
 
 <template>
@@ -119,6 +126,14 @@ function asnafLabel(value: string): string {
       <h1 class="font-serif text-2xl sm:text-3xl">
         Laporan Keuangan {{ monthLabel(month) }}
       </h1>
+      <button
+        v-if="data && data.funds.length > 0"
+        type="button"
+        class="km-btn km-btn-secondary no-print mt-2 self-start"
+        @click="printReport"
+      >
+        Cetak / simpan PDF
+      </button>
     </header>
 
     <p
@@ -251,9 +266,46 @@ function asnafLabel(value: string): string {
 </template>
 
 <style scoped>
+/* Cetak A4 (SPEC §4: laporan punya print stylesheet A4). Halaman ini
+   adalah satu-satunya tempat yang mengatur cetakan; PDF dibuat dari
+   dialog cetak browser, bukan dari server (aturan §3.4.3: ekspor berat
+   di klien supaya egress dan CPU gratis tetap cukup). */
 @media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+
   .report {
     gap: 12px;
+    max-width: none;
+  }
+
+  /* Navigasi dan tombol tidak ikut tercetak. */
+  :global(.km-floating-nav),
+  :global(header),
+  :global(nav),
+  .no-print {
+    display: none !important;
+  }
+
+  /* Warna teks tetap hitam; latar putih supaya tinta hemat dan kontras
+     pasti. Angka tetap tabular. */
+  :global(body) {
+    background: white;
+    color: black;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  h1, h2 {
+    page-break-after: avoid;
   }
 }
 </style>

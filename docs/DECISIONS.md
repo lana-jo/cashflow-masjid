@@ -461,3 +461,39 @@ untuk distribusi, periode harus ada lebih dulu.
 
 **Konsekuensi**: penyaluran di bulan yang periodenya sudah ditutup
 ditolak dengan pesan jelas sebelum menyentuh trigger transaksi.
+
+## D29. XLSX dibentuk sendiri, tanpa SheetJS
+
+**Keputusan**: `shared/xlsx.ts` menulis XLSX sebagai ZIP + XML langsung
+(CompressionStream untuk deflate, fallback STORE), tanpa dependensi.
+
+**Alasan**: kebutuhan hanya "tulis sheet dengan angka", bukan membaca
+formula atau styling kompleks. SheetJS menambah ~400 KB ke bundle klien,
+melanggar §3.4.4 (dependensi yang membengkakkan bundle butuh alasan
+tertulis). Generator 250 baris yang teruji lebih murah daripada
+dependensi itu.
+
+**Konsekuensi**: tidak ada dukungan formula, pivot, chart, atau format
+sel lanjutan. Bila suatu hari dibutuhkan (mis. laporan dengan rumus),
+tambahkan dependensi dengan alasan tertulis saat itu, bukan sekarang.
+Verifikasi wajib dengan `zipfile.testzip()` dan parser XML, bukan hanya
+test sendiri: generator yang menguji dirinya sendiri tidak membuktikan
+berkas bisa dibuka Excel.
+
+## D30. Impor dua langkah, tanpa membuat dana/kategori
+
+**Keputusan**: endpoint impor menerima `commit=false` (pratinjau) dan
+`commit=true` (simpan). Baris yang dananya atau kategorinya tidak dikenal
+ditolak dengan pesan yang menyebut nama, bukan dibuat otomatis.
+
+**Alasan**: SPEC §8.1 sudah menetapkan ini; pengujian menegaskan
+alasannya. Impor yang membuat kategori diam-diam menghasilkan laporan
+dengan kategori ejaan berbeda (`Zakat maal`, `zakat Maal`, `Zakat Maal`)
+dan tidak ada yang menyadarinya sampai tutup buku. Menolak baris memaksa
+admin memetakan secara eksplisit.
+
+**Konsekuensi**: pratinjau dan commit memakai jalur validasi yang sama
+(`shared/import-mapping.ts`, fungsi murni). Dedup dibandingkan dengan
+database **dan** dalam batch, supaya berkas yang berisi baris kembar
+sendiri tidak lolos separuh. Baris masuk sebagai **draft**, jadi kesalahan
+masih bisa diperbaiki sebelum terbit.

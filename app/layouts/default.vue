@@ -17,6 +17,16 @@ const navItems = computed(() => [
   { to: localePath('/donasi'), icon: 'donate' as const, label: t('nav.donate'), active: activePath.value === '/donasi' }
 ])
 
+// Galeri tujuan kelima: muncul di navbar atas (1024px+) dan di panel
+// "Lainnya" pada pil melayang, karena 320px hanya muat 4 item berlabel
+// (AGENTS §3.5 butir 7).
+const galleryItem = computed(() => ({
+  to: localePath('/galeri'),
+  icon: 'report' as const,
+  label: t('nav.gallery'),
+  active: activePath.value === '/galeri'
+}))
+
 const switchTarget = computed(() => switchLocalePath(locale.value === 'id' ? 'en' : 'id'))
 </script>
 
@@ -59,6 +69,14 @@ const switchTarget = computed(() => switchLocalePath(locale.value === 'id' ? 'en
           >
             <AppIcon :name="item.icon" />
             {{ item.label }}
+          </NuxtLink>
+          <NuxtLink
+            :to="galleryItem.to"
+            class="flex min-h-11 items-center gap-2 rounded-md px-3 text-base text-ink-muted hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            active-class="bg-forest/10 font-semibold text-forest"
+          >
+            <AppIcon :name="galleryItem.icon" />
+            {{ galleryItem.label }}
           </NuxtLink>
         </nav>
 
@@ -103,6 +121,9 @@ const switchTarget = computed(() => switchLocalePath(locale.value === 'id' ? 'en
       <slot />
     </main>
 
-    <FloatingNav :items="navItems" />
+    <FloatingNav
+      :items="navItems"
+      :more="[galleryItem]"
+    />
   </div>
 </template>

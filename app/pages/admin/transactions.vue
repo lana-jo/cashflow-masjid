@@ -160,6 +160,7 @@ interface AttachmentRow {
   size_bytes: string
   redaction_status: string
   caption: string | null
+  is_gallery: boolean
 }
 
 type RowModal =
@@ -371,6 +372,19 @@ async function deleteAttachment(row: TransactionRow, attachment: AttachmentRow) 
     await refresh()
   } catch (error) {
     uploadError.value = `Gagal menghapus: ${error instanceof Error ? error.message : 'tidak diketahui'}`
+  }
+}
+
+async function toggleGallery(row: TransactionRow, attachment: AttachmentRow) {
+  uploadError.value = ''
+  try {
+    await $fetch(
+      `/api/admin/transactions/${row.id}/attachments/${attachment.id}`,
+      { method: 'PATCH', body: { isGallery: !attachment.is_gallery } }
+    )
+    await loadAttachments(row)
+  } catch (error) {
+    uploadError.value = `Gagal mengubah galeri: ${error instanceof Error ? error.message : 'tidak diketahui'}`
   }
 }
 
@@ -786,6 +800,13 @@ function onBlurred() {
                 @click="openBlur(rowModal.row, attachment)"
               >
                 {{ attachment.redaction_status === 'pending' ? 'Blur' : 'Ubah redaksi' }}
+              </button>
+              <button
+                type="button"
+                class="km-link km-link-action text-xs"
+                @click="toggleGallery(rowModal.row, attachment)"
+              >
+                {{ attachment.is_gallery ? 'Keluarkan dari galeri' : 'Tampilkan di galeri' }}
               </button>
               <button
                 type="button"

@@ -4,7 +4,8 @@
     "report": "Reports",
     "donate": "Donate",
     "transactions": "Transactions",
-    "admin": "Admin"
+    "admin": "Admin",
+    "gallery": "Gallery"
   },
   "home": {
     "title": "Financial Report",
@@ -81,5 +82,13 @@
     "income": "Income",
     "expense": "Expense"
   },
-  "brand": "Financial Report"
+  "brand": "Financial Report",
+  "gallery": {
+    "title": "Activity gallery",
+    "subtitle": "Photos of mosque activities shared by the committee.",
+    "photo_alt": "Mosque activity photo",
+    "empty": "No activity photos yet",
+    "empty_hint": "Photos appear after the treasurer marks them as activity documentation and the transaction is published.",
+    "unavailable": "The gallery could not be loaded. Try reloading in a moment."
+  }
 }

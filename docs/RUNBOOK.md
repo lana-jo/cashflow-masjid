@@ -278,3 +278,51 @@ Transaksi; satu-satunya pintu keluar uang zakat adalah penyaluran.
 Laporan bulanan menampilkan ringkasan per asnaf (jumlah penerima dan
 nominal) **hanya setelah periode terbit**. Nama penerima tidak pernah
 tampil di halaman publik mana pun.
+
+---
+
+## 7. Impor, ekspor, galeri
+
+### 7.1 Impor transaksi
+
+1. Admin → **Impor**.
+2. Pilih **Berkas CSV** atau **Google Sheets**.
+   - CSV: maksimum 5 MB. Header dikenali otomatis (Tanggal, Dana,
+     Kategori, Jenis, Nominal, Keterangan, Donatur, Metode).
+   - Google Sheets: bagikan "siapa pun yang memiliki tautan", lalu tempel
+     URL. Hanya `docs.google.com` yang diterima.
+3. **Pratinjau** menampilkan pemetaan kolom, jumlah baris valid,
+   bermasalah, dan duplikat.
+4. Perbaiki baris bermasalah **di berkasnya**. Impor tidak membuat dana
+   atau kategori yang tidak ada; buat dulu di halaman Dana.
+5. **Simpan N baris**. Baris masuk sebagai **draft**; periksa dan
+   terbitkan di halaman Transaksi.
+
+Impor ulang berkas yang sama aman: baris yang sudah ada dikenali sebagai
+duplikat dan dilewati.
+
+**Batalkan impor**: belum ada tombolnya. Bila perlu membatalkan, hapus
+transaksi dengan `import_batch_id` yang sama selama periodenya belum
+ditutup, lalu tandai batch gagal di `import_batches`.
+
+### 7.2 Ekspor
+
+| Format | Isi | Catatan |
+| --- | --- | --- |
+| CSV | transaksi, filter dana/tanggal | memuat nama donatur, simpan di tempat aman |
+| XLSX | sheet Ringkasan (saldo per dana) + Transaksi | nominal sebagai angka, bisa dijumlahkan |
+| JSON | semua tabel | arsip mandiri, janji anti-lock-in |
+| PDF / cetak | laporan bulanan | tombol **Cetak / simpan PDF** di halaman laporan, sudah A4 |
+
+### 7.3 Galeri
+
+Foto bukti transaksi **tidak** otomatis masuk galeri. Untuk menampilkan
+foto kegiatan:
+
+1. Admin → Transaksi → **Bukti** pada transaksi terkait.
+2. Unggah foto, selesaikan redaksinya (blur atau "tanpa data pribadi").
+3. Tekan **Tampilkan di galeri**.
+4. Terbitkan transaksinya. Foto baru muncul di `/galeri` setelah itu.
+
+Untuk mengeluarkan foto dari galeri, tekan **Keluarkan dari galeri**;
+perubahan langsung berlaku tanpa menunggu terbit ulang.
