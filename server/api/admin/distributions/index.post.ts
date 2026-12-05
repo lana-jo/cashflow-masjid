@@ -73,7 +73,9 @@ export default defineEventHandler(async (event) => {
     }
     periodId = created.id
   }
-  else if (period.status !== 'open') {
+  else if (period && period.status !== 'open') {
+    // `period` bisa null (sudah ditangani cabang if di atas), tapi
+    // TypeScript tidak menyempitkan null di jalur else-if; cek eksplisit.
     throw createError({
       statusCode: 422,
       statusMessage: `Periode ${body.distributedOn.slice(0, 7)} sudah ${period.status}. Penyaluran tidak bisa dicatat di bulan terkunci.`

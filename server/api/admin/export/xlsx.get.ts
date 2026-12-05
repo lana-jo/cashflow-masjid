@@ -121,7 +121,7 @@ export default defineEventHandler(async (event) => {
   const suffix = query.from || query.to ? `-${query.from ?? 'awal'}-${query.to ?? 'akhir'}` : ''
   setHeader(event, 'Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   setHeader(event, 'Content-Disposition', `attachment; filename="keuangan-masjid${suffix}.xlsx"`)
-  setHeader(event, 'Content-Length', String(bytes.byteLength))
+  setHeader(event, 'Content-Length', bytes.byteLength)
 
   return bytes
 })

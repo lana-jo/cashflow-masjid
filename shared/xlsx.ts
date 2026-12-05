@@ -15,7 +15,12 @@
 
 export interface XlsxColumn<Row> {
   header: string
-  value: (row: Row) => string | number | bigint | null | undefined
+  /**
+   * Ditulis sebagai method, bukan properti fungsi: parameter method
+   * bersifat bivarian, sehingga sheet dengan tipe baris berbeda bisa
+   * dikumpulkan dalam satu berkas tanpa cast.
+   */
+  value(row: Row): string | number | bigint | null | undefined
   /** 'number' menulis sel sebagai angka sehingga bisa dijumlahkan Excel. */
   type?: 'text' | 'number'
 }
@@ -309,7 +314,7 @@ async function buildZip(files: Array<{ name: string, content: string }>): Promis
  * Membentuk berkas XLSX dari satu atau beberapa sheet.
  * Mengembalikan Blob siap diunduh di browser.
  */
-export async function buildXlsx<Row>(sheets: XlsxSheet<Row>[]): Promise<Blob> {
+export async function buildXlsx(sheets: ReadonlyArray<XlsxSheet<unknown>>): Promise<Blob> {
   if (sheets.length === 0) throw new Error('XLSX butuh minimal satu sheet')
 
   const names = sheets.map((sheet, index) => safeSheetName(sheet.name, `Sheet${index + 1}`))

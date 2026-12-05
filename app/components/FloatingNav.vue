@@ -7,7 +7,7 @@
 // Maksimum 4 tujuan langsung. Di 320px tiap item hanya dapat 64px, dan
 // label terpanjang yang muat pada 11px sekitar 60px, jadi tujuan kelima
 // masuk ke panel "Lainnya" (DESIGN §4.6 butir 1), bukan dipaksa muat.
-type NavIcon = 'home' | 'report' | 'ledger' | 'donate' | 'settings' | 'periods' | 'funds' | 'export' | 'logout'
+type NavIcon = 'home' | 'report' | 'ledger' | 'donate' | 'settings' | 'periods' | 'funds' | 'export' | 'logout' | 'zakat' | 'import'
 
 export interface FloatingNavItem {
   to: string
