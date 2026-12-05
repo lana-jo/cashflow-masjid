@@ -561,3 +561,21 @@ kegagalan yang keras**, karena ia menciptakan rasa aman yang salah.
    masalah, diperbarui pada kegagalan berikutnya, bukan banjir issue.
 5. `restore-drill.yml` membuktikan backup bisa dipulihkan, karena "backup
    ada" tanpa restore yang diuji adalah asumsi.
+
+## D33. Pakai skrip `typecheck` yang sama dengan CI, bukan varian manual
+
+**Keputusan**: memeriksa tipe selalu lewat `pnpm exec vue-tsc --build
+--noEmit` (dan skrip `pnpm typecheck` di package.json), tidak lagi varian
+manual seperti `--noEmit` tanpa `--build`.
+
+**Alasan**: kejadian 2026-12-05. Empat error TypeScript lolos pemeriksaan
+lokal dan baru tertangkap CI, karena `vue-tsc --build` dan
+`vue-tsc --noEmit` memeriksa set yang berbeda (project references).
+Salah satunya, `NavIcon` tidak memuat `'zakat'`, berarti nav admin bisa
+gagal dirender sesuai tipe yang sebenarnya. Lokal hijau, CI merah:
+selisih ini membuat klaim "bersih" tidak sah.
+
+**Konsekuensi**: perintah verifikasi di AGENTS.md dan IMPLEMENTATION.md
+adalah otoritas. Bila CI mengubah perintah, dokumen dan kebiasaan lokal
+ikut berubah. "Sudah kucek" hanya berarti bila yang dicek adalah perintah
+yang sama persis.

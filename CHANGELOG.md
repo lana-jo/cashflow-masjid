@@ -52,11 +52,30 @@ dijalankan.
 | Logika verifikasi arsip (positif/negatif) | tabel inti terdeteksi, arsip tanpa `transactions` ditolak |
 | `tests/db/restore-verify.test.ts` | 3/3 hijau (menolak DB kosong, menerima DB berisi, deteksi transaksi yatim) |
 | Secrets | `SUPABASE_URL`, `SUPABASE_ANON_KEY` terpasang |
+| Workflow backup dijalankan sungguhan di GitHub | keep-alive hijau, dump gagal dengan pesan jelas, **issue "Backup database gagal" terbuka otomatis**, run kedua memperbarui issue yang sama (bukan duplikat) |
+| Langkah penutup issue saat sukses | ditambahkan; alarm yang tidak pernah padam akan diabaikan |
+| `gh run list --workflow ci` setelah push | sukses (typecheck `--build` bersih) |
 
 **Yang belum**: `SUPABASE_DB_URL` belum diisi (butuh DB password dari
 dashboard Supabase), jadi dump sungguhan belum dibuat di runner. Keep-alive
-tetap jalan lewat REST, dan kegagalan dump akan membuka issue, bukan
-diam.
+tetap jalan lewat REST (200, terverifikasi), dan kegagalan dump kini
+ber-alarm, bukan senyap.
+
+### Diperbaiki: CI menangkap empat error tipe yang lolos lokal
+
+`vue-tsc --build` (dipakai CI) menemukan empat error yang tidak muncul di
+`vue-tsc --noEmit` yang saya jalankan manual: dua set typecheck berbeda.
+
+| Error | Perbaikan |
+| --- | --- |
+| `NavIcon` tidak memuat `zakat`/`import` | tipe di `FloatingNav.vue` dilengkapi |
+| `period` bisa null di cabang else-if distribusi | cek eksplisit |
+| `Content-Length` harus number, bukan string | `bytes.byteLength` tanpa `String()` |
+| `buildXlsx` tidak bisa menerima sheet tipe baris berbeda | `XlsxColumn.value` jadi method signature (bivarian), `buildXlsx` menerima `XlsxSheet<unknown>[]`; tanpa cast |
+
+Pelajaran proses: `package.json` sudah punya skrip `typecheck` yang memakai
+`--build`. Yang saya jalankan manual `--noEmit`. Selanjutnya selalu pakai
+skrip yang sama dengan CI, karena dua jalur itu tidak setara.
 
 ### Ditambah: test yang membuktikan angka laporan benar
 ### Ditambah: test yang membuktikan angka laporan benar

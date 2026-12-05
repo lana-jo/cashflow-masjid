@@ -490,7 +490,9 @@ Total P0 (M0–M4) sekitar 11 jam berurutan. Perkiraan, bukan janji.
 
 ## 13. Definition of done per PR
 
-1. `pnpm exec vue-tsc --noEmit` bersih.
+1. `pnpm exec vue-tsc --build --noEmit` bersih. Pakai `--build`, sama
+   dengan CI: `--noEmit` saja memeriksa set yang berbeda dan sudah
+   sekali meloloskan error nyata (DECISIONS D33).
 2. `pnpm lint` bersih.
 3. `pnpm vitest run` hijau, termasuk uji database bila migrasi berubah.
 4. Build sukses untuk Vercel **dan** `DEPLOY_TARGET=cloudflare pnpm build`.
