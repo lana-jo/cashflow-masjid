@@ -80,38 +80,46 @@ jobs:
 
       # Dump lengkap. Gagal di sini berarti backup tidak ada: job gagal,
       # alarm di akhir yang membuka issue.
+      # Connection string disusun dari dua nilai yang lebih sulit
+      # tertukar: SUPABASE_DB_URL lengkap BILA ada, atau password database
+      # saja (SUPABASE_DB_PASSWORD) + ref & host pooler proyek ini. Nilai
+      # lain di dashboard Supabase (anon key, service role, secret key,
+      # publishable) ditolak dengan pesan yang menyebut jenisnya.
+      # Pelajaran dari dua kali salah paste 2026-12-05.
+      #
+      # URL TIDAK ditulis ke $GITHUB_ENV: kredensial tidak ditinggalkan di
+      # env file job. Dump terjadi di step yang sama.
       - name: Dump database
+        id: dump
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL_RAW: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL belum diisi; dump tidak bisa dibuat."
-            exit 1
+          url="$SUPABASE_DB_URL_RAW"
+          if [ -z "$url" ]; then
+            if [ -z "$DB_PASSWORD" ]; then
+              echo "::error::Isi salah satu: SUPABASE_DB_URL (connection string URI lengkap) ATAU SUPABASE_DB_PASSWORD (password database saja)."
+              exit 1
+            fi
+            url="postgresql://postgres.ehuqzsxaldhbpapoaxpj:${DB_PASSWORD}@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres"
+            echo "Connection string disusun dari SUPABASE_DB_PASSWORD."
           fi
 
-          # Preflight: pg_dump memperlakukan argumen non-URI sebagai NAMA
-          # DATABASE dan lalu konek ke socket lokal, menghasilkan galat
-          # "No such file or directory" yang tidak menjelaskan apa pun.
-          # Pesan di sini menyebut persisnya apa yang salah.
-          case "$SUPABASE_DB_URL" in
+          case "$url" in
             postgres://*|postgresql://*) : ;;
-            *)
-              echo "::error::SUPABASE_DB_URL bukan URI Postgres. Nilai harus diawali 'postgresql://' atau 'postgres://'."
-              echo "Ambil dari Supabase: Project Settings -> Database -> Connection string -> URI."
-              echo "Bentuk yang benar (password disamarkan): postgresql://postgres.<ref>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres"
-              exit 1
-              ;;
+            sb_secret_*) echo "::error::Nilai berisi secret key (sb_secret_...), bukan connection string. Hapus secret itu."; exit 1 ;;
+            sb_publishable_*) echo "::error::Nilai berisi publishable key, bukan connection string."; exit 1 ;;
+            eyJ*) echo "::error::Nilai berisi JWT (anon/service role key), bukan connection string."; exit 1 ;;
+            https://*) echo "::error::Nilai berisi URL https (halaman dashboard), bukan connection string."; exit 1 ;;
+            *) echo "::error::Nilainya bukan URI Postgres: harus diawali postgresql:// atau postgres://."; exit 1 ;;
           esac
-          case "$SUPABASE_DB_URL" in
-            *[[:space:]]*)
-              echo "::error::SUPABASE_DB_URL memuat spasi atau baris baru. Hapus, lalu isi ulang tanpa spasi di awal/akhir."
-              exit 1
-              ;;
+          case "$url" in
+            *[[:space:]]*) echo "::error::Connection string memuat spasi atau baris baru."; exit 1 ;;
           esac
 
           STAMP="$(date -u +%F)"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
-          pg_dump -Fc --no-owner --no-privileges "$SUPABASE_DB_URL" > "db-$STAMP.dump"
+          pg_dump -Fc --no-owner --no-privileges "$url" > "db-$STAMP.dump"
           ls -lh "db-$STAMP.dump"
 
       # Verifikasi arsip SEBELUM diunggah. Dump yang korup lebih

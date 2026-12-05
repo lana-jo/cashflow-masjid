@@ -96,7 +96,8 @@ Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md)
 
 | Secret | Wajib | Isi |
 | --- | --- | --- |
-| `SUPABASE_DB_URL` | ya, untuk dump | **connection string Postgres**, lihat di bawah. Bukan API key. |
+| `SUPABASE_DB_PASSWORD` | **disarankan** | **password database saja** (bukan API key). Workflow menyusun connection string sendiri. |
+| `SUPABASE_DB_URL` | alternatif | connection string URI lengkap, bila Anda lebih suka menyalinnya utuh. |
 | `SUPABASE_URL` | sudah terisi | `https://<ref>.supabase.co`, untuk keep-alive cadangan |
 | `SUPABASE_ANON_KEY` | sudah terisi | anon key, untuk keep-alive cadangan |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_KEY_ID`, `R2_SECRET` | opsional | salinan kedua di Cloudflare R2 |
@@ -122,9 +123,44 @@ Bentuk yang benar (password disamarkan):
 postgresql://postgres.<project-ref>:<DB_PASSWORD>@aws-1-<region>.pooler.supabase.com:5432/postgres
 ```
 
-Cara mendapatkannya: Supabase Dashboard → **Project Settings** → **Database**
-→ **Connection string** → tab **URI** → salin. Ganti
-`[YOUR-PASSWORD]` dengan password database (bukan password akun).
+#### Cara termudah: hanya password
+
+Cukup satu nilai, dan yang ini hampir mustahil tertukar:
+
+```bash
+gh secret set SUPABASE_DB_PASSWORD --repo <owner>/<repo>
+```
+
+Isinya **password database**: Supabase Dashboard → **Project Settings** →
+**Database** → **Database password** (tombol reset bila lupa). Workflow
+menyusun `postgresql://postgres.<ref>:<password>@<pooler-host>:5432/postgres`
+sendiri.
+
+#### Alternatif: connection string lengkap
+
+Supabase Dashboard → **Project Settings** → **Database** →
+**Connection string** → tab **URI** → salin, ganti `[YOUR-PASSWORD]`
+dengan password database, lalu:
+
+```bash
+gh secret set SUPABASE_DB_URL --repo <owner>/<repo>
+```
+
+#### Yang berulang kali salah (kejadian 2026-12-05)
+
+Dua kali `SUPABASE_DB_URL` diisi dengan **secret key** (`sb_secret_...`),
+bukan connection string. Workflow sekarang menolak dan menyebut jenis
+nilainya:
+
+| Kalau isinya | Pesan |
+| --- | --- |
+| `sb_secret_...` | "Nilai berisi secret key" |
+| `sb_publishable_...` | "Nilai berisi publishable key" |
+| `eyJ...` | "Nilai berisi JWT (anon/service role key)" |
+| `https://...` | "Nilai berisi URL https (halaman dashboard)" |
+
+Pilihan `SUPABASE_DB_PASSWORD` ada justru karena connection string mudah
+tertukar dengan nilai lain di dashboard yang sama.
 
 Workflow menolak nilai yang tidak diawali `postgresql://`/`postgres://`
 dengan pesan yang menyebut persis sebabnya, jadi salah paste tidak akan
