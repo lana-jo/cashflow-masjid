@@ -192,3 +192,21 @@ jobs:
             gh issue create --title "$TITLE" --body "$BODY"
             echo "Issue baru dibuka."
           fi
+
+      # Alarm yang tidak pernah padam tidak lagi dibaca. Backup yang
+      # berhasil menutup issue kegagalan otomatis, supaya issue terbuka
+      # selalu berarti ada masalah nyata.
+      - name: Close failure issue on success
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Backup database gagal"
+          existing=$(gh issue list --search "$TITLE in:title" --state open --json number,title --jq '.[] | select(.title == "Backup database gagal") | .number' | head -1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Backup sukses pada $(date -u +'%Y-%m-%d %H:%M UTC'). Menutup issue. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            gh issue close "$existing"
+            echo "Issue #$existing ditutup."
+          else
+            echo "Tidak ada issue kegagalan terbuka."
+          fi
