@@ -605,3 +605,38 @@ manual diperlukan untuk menemukan sebab sebenarnya.
    dengan nama secret lain, karena nama yang salah membuat nilai salah
    terlihat masuk akal. Setelah kejadian ini nilai itu dihapus dan
    sebaiknya dirotasi.
+
+## D35. `script-src 'unsafe-inline'` wajib: hidrasi Nuxt memakainya
+
+**Keputusan**: CSP memakai `script-src 'self' 'unsafe-inline'` di dev
+**dan produksi**. Tidak ada cabang terpisah, dan ada test yang membuktikan
+konsekuensinya bila dipersempit.
+
+**Alasan**: kejadian 2026-12-05. Mempersempit CSP produksi ke
+`script-src 'self'` mematikan login sepenuhnya. Nuxt mengirim payload
+hidrasi (`window.__NUXT__`) sebagai script inline; CSP memblokirnya, Vue
+tidak hidrasi, tombol Masuk tidak mengirim request. Dev tidak terlihat
+karena cabang dev sudah longgar.
+
+Diukur terhadap build produksi, bukan diasumsikan:
+
+| CSP | `__vue_app__` | Request saat klik Masuk |
+| --- | --- | --- |
+| `script-src 'self'` | false | 0 |
+| `+ 'unsafe-inline'` | true | 1 |
+
+**Mitigasi XSS yang tetap berlaku**: tidak ada `v-html`, tidak ada HTML
+mentah dari pengguna, `default-src 'self'`, `connect-src` dibatasi ke
+domain sendiri dan Supabase, `frame-ancestors 'none'`. `'unsafe-inline'`
+di sini bukan celah yang dibiarkan terbuka; ia konsekuensi arsitektur
+hidrasi Nuxt.
+
+**Alternatif yang belum diambil**: CSP dengan nonce per-request. Lebih
+ketat, tapi memerlukan dukungan Nuxt/Nitro untuk menyuntikkan nonce ke
+setiap script inline. Bila suatu hari diterapkan, test
+`tests/e2e/csp-hydration.spec.ts` harus disesuaikan dan dijalankan ulang
+terhadap build produksi, bukan diasumsikan.
+
+**Pelajaran proses**: perubahan keamanan yang "lebih ketat" bisa mematikan
+aplikasi tanpa terlihat di dev. Setiap perubahan CSP wajib diuji terhadap
+`pnpm build && pnpm preview`, bukan hanya dev.

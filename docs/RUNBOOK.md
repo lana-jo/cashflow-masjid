@@ -237,6 +237,28 @@ Simpan di tempat terpisah dari database. Tanpa foto, bukti transaksi hilang mesk
 
 ## 3. Insiden
 
+### 3.0 Login admin tidak berfungsi di produksi
+
+Gejala: halaman login tampil, tombol Masuk ditekan, tidak terjadi apa pun
+(tidak ada request, tidak ada pesan galat).
+
+Penyebab paling mungkin: **CSP memblokir script inline**, sehingga Vue
+tidak hidrasi. Periksa konsol browser: pesan berawalan "Refused to execute
+inline script because it violates the following Content Security Policy
+directive".
+
+Jangan menebak; buktikan dengan:
+
+```bash
+E2E_BASE_URL_PRODUCTION=http://localhost:3100 \
+  pnpm exec playwright test tests/e2e/csp-hydration.spec.ts
+```
+
+Test itu lulus hanya bila CSP yang berlaku memuat `script-src 'self'
+'unsafe-inline'`. Lihat DECISIONS D35 untuk alasannya.
+
+---
+
 ### 3.1 Kunci `service_role` diduga bocor
 
 Urutan, jangan dibalik:
