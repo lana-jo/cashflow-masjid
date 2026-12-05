@@ -96,7 +96,7 @@ Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md)
 
 | Secret | Wajib | Isi |
 | --- | --- | --- |
-| `SUPABASE_DB_URL` | ya, untuk dump | connection string Postgres (Supabase → Settings → Database → Connection string → URI) |
+| `SUPABASE_DB_URL` | ya, untuk dump | **connection string Postgres**, lihat di bawah. Bukan API key. |
 | `SUPABASE_URL` | sudah terisi | `https://<ref>.supabase.co`, untuk keep-alive cadangan |
 | `SUPABASE_ANON_KEY` | sudah terisi | anon key, untuk keep-alive cadangan |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_KEY_ID`, `R2_SECRET` | opsional | salinan kedua di Cloudflare R2 |
@@ -104,6 +104,31 @@ Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md)
 Tanpa `SUPABASE_DB_URL`, backup akan gagal dengan issue otomatis, tapi
 **keep-alive tetap jalan** lewat REST sehingga situs tidak pause. Tanpa
 `R2_*`, backup tetap ada sebagai artifact GitHub 30 hari.
+
+#### `SUPABASE_DB_URL`: yang benar dan yang sering tertukar
+
+Nilai ini **bukan** API key. Dashboard Supabase punya beberapa nilai
+berbeda yang mudah tertukar:
+
+| Yang dilihat di dashboard | Awalan | Boleh untuk `SUPABASE_DB_URL`? |
+| --- | --- | --- |
+| Connection string → **URI** | `postgresql://` | **Ya, ini yang dipakai** |
+| Anon / publishable key | `eyJ...` atau `sb_publishable_` | Tidak |
+| Service role / **secret key** | `eyJ...` atau `sb_secret_` | **Tidak pernah**. Ini kredensial rahasia penuh; jangan taruh di nama secret yang salah, jangan paste ke mana pun selain pengaturan server. |
+
+Bentuk yang benar (password disamarkan):
+
+```text
+postgresql://postgres.<project-ref>:<DB_PASSWORD>@aws-1-<region>.pooler.supabase.com:5432/postgres
+```
+
+Cara mendapatkannya: Supabase Dashboard → **Project Settings** → **Database**
+→ **Connection string** → tab **URI** → salin. Ganti
+`[YOUR-PASSWORD]` dengan password database (bukan password akun).
+
+Workflow menolak nilai yang tidak diawali `postgresql://`/`postgres://`
+dengan pesan yang menyebut persis sebabnya, jadi salah paste tidak akan
+lolos diam-diam.
 
 Isi secret dengan:
 

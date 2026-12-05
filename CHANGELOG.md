@@ -61,6 +61,33 @@ dashboard Supabase), jadi dump sungguhan belum dibuat di runner. Keep-alive
 tetap jalan lewat REST (200, terverifikasi), dan kegagalan dump kini
 ber-alarm, bukan senyap.
 
+### Diperbaiki: `SUPABASE_DB_URL` diisi dengan secret key, bukan URI
+
+Setelah `SUPABASE_DB_URL` diisi dan backup dijalankan, `pg_dump` gagal
+dengan "connection to server on socket ... No such file or directory".
+Diagnosa (workflow sekali pakai yang sudah dihapus) menunjukkan nilainya
+adalah `sb_secret_...` sepanjang 41 karakter: **secret key project**,
+bukan connection string. `pg_dump` memperlakukan argumen non-URI sebagai
+nama database lalu konek ke socket lokal.
+
+Perbaikan:
+
+| Perbaikan | Bukti |
+| --- | --- |
+| Preflight bentuk URI di workflow backup | menolak nilai non-URI sebelum `pg_dump`, pesan menyebut apa yang benar |
+| Preflight spasi/baris baru | menolak nilai dengan whitespace |
+| RUNBOOK: tabel nilai dashboard yang mudah tertukar | anon/publishable vs service/secret vs connection string |
+| Secret salah dihapus | `SUPABASE_DB_URL` dihapus dari repo secrets |
+
+**Tindakan keamanan**: nilai `sb_secret_...` yang sempat ter-paste
+sebaiknya **dirotasi** di Supabase Dashboard → Settings → API. Nilai itu
+tidak pernah masuk repo, log penuh, atau artifact (diagnostik hanya
+mencetak 13 karakter pertama dan panjangnya), tetapi rotasi tetap
+disarankan karena nilainya salah tempat.
+
+**Belum**: dump sungguhan masih menunggu `SUPABASE_DB_URL` berisi
+connection string URI yang benar.
+
 ### Diperbaiki: CI menangkap empat error tipe yang lolos lokal
 
 `vue-tsc --build` (dipakai CI) menemukan empat error yang tidak muncul di

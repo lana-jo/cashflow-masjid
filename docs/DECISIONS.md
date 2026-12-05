@@ -579,3 +579,29 @@ selisih ini membuat klaim "bersih" tidak sah.
 adalah otoritas. Bila CI mengubah perintah, dokumen dan kebiasaan lokal
 ikut berubah. "Sudah kucek" hanya berarti bila yang dicek adalah perintah
 yang sama persis.
+
+## D34. Input rahasia divalidasi bentuknya sebelum dipakai
+
+**Keputusan**: setiap secret yang dipakai workflow diperiksa bentuknya
+lebih dulu, dengan pesan galat yang menyebut jenis nilai yang diharapkan.
+`SUPABASE_DB_URL` khususnya wajib diawali `postgresql://` atau
+`postgres://` dan tidak boleh memuat spasi/baris baru.
+
+**Alasan**: kejadian 2026-12-05. `SUPABASE_DB_URL` diisi dengan
+`sb_secret_...`, yaitu **secret key project**, bukan connection string.
+Tanpa preflight, `pg_dump` memperlakukan argumen non-URI sebagai *nama
+database* lalu mencoba konek ke socket lokal, dan galatnya berbunyi
+"No such file or directory" yang tidak menjelaskan apa pun. Diagnosa
+manual diperlukan untuk menemukan sebab sebenarnya.
+
+**Konsekuensi**:
+
+1. Preflight lebih murah daripada satu jam mendiagnosa log yang
+   menyesatkan.
+2. Dashboard Supabase punya beberapa nilai mirip (anon key, service key,
+   publishable/secret key baru, connection string). Dokumen harus
+   menunjukkan yang benar, bukan hanya namanya.
+3. Secret key project (`sb_secret_...`) tidak pernah boleh disimpan
+   dengan nama secret lain, karena nama yang salah membuat nilai salah
+   terlihat masuk akal. Setelah kejadian ini nilai itu dihapus dan
+   sebaiknya dirotasi.
