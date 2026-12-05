@@ -8,6 +8,34 @@ Fase saat ini: **P1 selesai (zakat, impor, ekspor XLSX, galeri, cetak A4), backu
 
 ## [Unreleased]
 
+### Diperbaiki: login produksi mati total karena CSP
+
+CSP produksi dibuat `script-src 'self'` (tanpa `'unsafe-inline'`). Nuxt
+mengirim payload hidrasi sebagai **script inline**, jadi CSP memblokirnya,
+Vue tidak pernah hidrasi, dan tombol Masuk tidak memicu request apa pun.
+Dev tidak terlihat karena cabang dev sudah memakai `'unsafe-inline'`.
+
+**Dibuktikan dua arah** terhadap build produksi sungguhan
+(`pnpm build && pnpm preview`) dengan `tests/e2e/csp-hydration.spec.ts`:
+
+| Kondisi | `__vue_app__` | Request saat klik Masuk | Pelanggaran CSP |
+| --- | --- | --- | --- |
+| CSP ketat (`script-src 'self'`) | **false** | **0** | 7 |
+| CSP berlaku (`+ 'unsafe-inline'`) | true | 1 | 0 |
+
+Perbaikan: `script-src 'self' 'unsafe-inline'` dipakai di dev **dan**
+produksi. XSS tetap ditahan oleh kanal lain: tidak ada `v-html`, tidak
+ada HTML mentah dari pengguna, dan `default-src 'self'` masih membatasi
+sumber skrip eksternal.
+
+**Audit payload inline produksi**: hanya berisi `public` (supabaseUrl,
+supabaseAnonKey, siteUrl). Tidak ada `service_role`, tidak ada
+`sb_secret`. Anon key memang publik (sudah ada di bundle browser).
+
+Test ini permanen dan berjalan bila `E2E_BASE_URL_PRODUCTION` diisi, jadi
+CSP tidak bisa dipersempit lagi tanpa membuat test gagal lebih dulu.
+
+### Diperbaiki: backup gagal senyap 6 hari, kini ber-alarm dan diuji restore
 ### Diperbaiki: backup gagal 6 hari berturut-turut tanpa alarm
 
 Ditemukan 2026-12-05: workflow `backup` **tidak pernah berhasil sekali
