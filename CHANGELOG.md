@@ -62,6 +62,23 @@ Verifikasi akhir: E2E `login-link.spec.ts` 12/12 hijau, seluruh suite
 E2E 37/37 hijau terhadap build produksi, `vue-tsc` dan `eslint` bersih,
 `vitest` 176/176.
 
+### Ditambah: `supabase/seed.sql` untuk deploy baru
+
+Clone baru atau proyek Supabase baru sebelumnya berupa aplikasi kosong:
+tanpa dana, tanpa kategori, tanpa akun admin. Semua data dasar hanya ada
+di proyek remote yang dibuat manual. Seed mengisi 4 dana milik masjid
+(infaq-jumat, pembangunan, zakat-maal, operasional) beserta kategori
+biasanya; kategori sistem ("Saldo Awal", "Penyaluran Zakat") tetap dibuat
+trigger migrasi, bukan seed. Akun admin tidak bisa dibuat dari SQL murni
+(`auth.users` adalah skema internal Supabase), jadi seed memuat dua
+prosedur yang didukung (Dashboard Add user, atau API admin) beserta
+`insert into profiles` yang menyertainya.
+
+Idempoten: dijalankan dua kali tidak menduplikasi apa pun. Diuji di
+harness PGlite (`tests/db/seed.test.ts`): 4 dana, 7 kategori infaq-jumat
+termasuk "Saldo Awal" dari trigger, kategori transfer memang belum ada
+sebelum transfer pertama, dan anon tetap ditolak menulis setelah seed.
+
 ### Diperbaiki: login produksi mati total karena CSP
 
 CSP produksi dibuat `script-src 'self'` (tanpa `'unsafe-inline'`). Nuxt

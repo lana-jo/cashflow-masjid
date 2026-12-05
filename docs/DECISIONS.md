@@ -702,3 +702,22 @@ kini `no-store`. Pelajaran: gerbang yang hanya memeriksa bentuk "normal"
 sebuah URL selalu kurang; setiap varian (method, huruf besar, path
 ternormalisasi) harus masuk test matriks, dan test itu harus dijalankan
 terhadap build produksi.
+
+---
+
+## D37. Seed data dasar di `supabase/seed.sql`, admin tetap lewat prosedur Supabase
+
+**Keputusan**: clone baru atau proyek Supabase baru harus langsung bisa
+dipakai setelah `supabase db push` + seed. Seed mengisi dana dan
+kategori biasa. Akun admin TIDAK di-seed dari SQL.
+
+**Alasan**: `auth.users` adalah skema internal Supabase. Menginsert
+langsung tidak didukung dan bisa merusak relasi auth (identitas, sesi,
+trigger email). Dua jalur yang didukung: Add user di Dashboard lalu
+`insert into profiles`, atau API admin service-role. Keduanya tertulis
+di seed.sql sebagai komentar prosedur.
+
+**Konsekuensi**: kategori sistem tidak diduplikasi di seed; "Saldo Awal"
+dibuat trigger migrasi 07, "Penyaluran Zakat" trigger 17, "Transfer
+Masuk/Keluar" RPC 20 saat pertama dipakai. Seed hanya mengisi yang
+bendahara buatannya sendiri. Idempoten, diuji di `tests/db/seed.test.ts`.
