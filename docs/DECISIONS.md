@@ -640,3 +640,65 @@ terhadap build produksi, bukan diasumsikan.
 **Pelajaran proses**: perubahan keamanan yang "lebih ketat" bisa mematikan
 aplikasi tanpa terlihat di dev. Setiap perubahan CSP wajib diuji terhadap
 `pnpm build && pnpm preview`, bukan hanya dev.
+
+## D36. Link login kredensial ditangani server, bukan renderer
+
+**Keputusan**: URL `/admin/login?email=...&password=...` tetap sah sebagai
+link praktis bendahara, tapi middleware
+`server/middleware/login-link.ts` memotongnya sebelum render: kredensial
+dipakai masuk lewat jalur autentikasi yang sama dengan form
+(`server/utils/admin-auth.ts`), cookie sesi dipasang, browser diarahkan
+ke `/admin`. Kegagalan login dialihkan ke form kosong.
+
+**Alasan**: kejadian 2026-12-05. Nuxt menyerialisasikan URL lengkap ke
+payload hidrasi, jadi email dan password tercetak di HTML respons,
+terbaca lewat "view-source", dan tersimpan di log akses. Membersihkan
+URL di sisi klien (`history.replaceState`) tidak cukup: HTML yang
+diterima browser tetap memuat kredensial, dan payload inline tetap
+terkirim. Satu-satunya titik yang benar-benar memutus kebocoran adalah
+server sebelum renderer berjalan.
+
+**Konsekuensi**:
+
+- Kredensial tetap lewat log akses sebagai bagian dari request line;
+  itu tidak bisa dihindari bila link praktis ini dipertahankan. Yang
+  dijamin: tidak ada HTML yang memuatnya, dan browser tidak pernah
+  menyimpannya di riwayat (URL dibersihkan lewat redirect).
+- Dua jalur login (form dan link) wajib memakai `authenticateAdmin`.
+  Bila salah satu berbeda, perbedaannya adalah celah.
+- Query parsial (hanya salah satu dari email/password) tidak diproses
+  middleware dan tidak memicu login.
+
+**Penguatan setelah review keamanan (2026-12-05)**: gerbang awal hanya
+mencocokkan `/admin/login` persis dan zod valid, ternyata enam varian
+masih lolos ke renderer dan mencetak kredensial: `/en/admin/login`
+(prefix locale), `/admin/login/` (trailing slash), `/Admin/Login` dan
+`/ADMIN/LOGIN` (huruf), email tidak valid, parameter duplikat, dan email
+kosong. Kesimpulannya: pencocokan sempit sama saja dengan mencantumi
+daftar pengecualian, dan setiap pengecualian adalah kebocoran. Gerbang
+kini lebar: path dinormalisasi dulu, lalu begitu parameter kredensial
+terlihat di URL, request dipotong apa pun bentuknya. Metode selain
+GET/HEAD tidak pernah mencoba login (login CSRF) dan dialihkan 303 ke
+form. Redirect diberi `Cache-Control: no-store`.
+
+**Diverifikasi**: `tests/e2e/login-link.spec.ts`, 12 test, semua hijau
+terhadap `pnpm build && pnpm preview`: auto-login ke dasbor, URL akhir
+bersih, respons 302 dan body bebas kredensial, login manual tetap jalan,
+query parsial tidak login, dan matriks tujuh varian bocor plus POST
+semuanya dialihkan dengan body bersih.
+
+**Keputusan yang masih terbuka**: link berkredensial tetap meninggalkan
+jejak di log akses dan di kanal tempat link dibagikan. Bila itu tidak
+diterima, ganti dengan magic link sekali pakai berkedaluwarsa; sampai
+saat itu, password akun bendahara wajib dirotasi berkala.
+
+**Addendum 2026-12-05 (review putaran kedua)**: tiga celah sisa ditemukan
+dan ditutup. (a) Parameter berhuruf besar `?Email=&Password=` lolos gerbang
+dan tercetak di payload; nama parameter kini dicocokkan case-insensitive.
+(b) `POST /admin/login?email=..&password=..` lolos dari gerbang GET/HEAD dan
+renderer mencetak sandi; kini semua method dengan kredensial di query
+dipotong, POST dialihkan 303. (c) 302 berkredensial tanpa `Cache-Control`;
+kini `no-store`. Pelajaran: gerbang yang hanya memeriksa bentuk "normal"
+sebuah URL selalu kurang; setiap varian (method, huruf besar, path
+ternormalisasi) harus masuk test matriks, dan test itu harus dijalankan
+terhadap build produksi.

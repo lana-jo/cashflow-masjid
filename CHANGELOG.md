@@ -8,6 +8,60 @@ Fase saat ini: **P1 selesai (zakat, impor, ekspor XLSX, galeri, cetak A4), backu
 
 ## [Unreleased]
 
+### Diperbaiki: link login dengan kredensial tercetak di HTML
+
+Link praktis `/admin/login?email=...&password=...` yang dibagikan ke
+bendahara membawa kredensial sampai ke renderer. Nuxt menyerialisasikan
+URL lengkap (termasuk query) ke payload hidrasi di dalam HTML, jadi email
+dan password tercetak di sumber halaman, terbaca lewat "view-source",
+dan tersimpan di log akses server maupun proxy.
+
+**Perbaikan**: middleware `server/middleware/login-link.ts` memotong
+request di server sebelum render. Kredensial divalidasi, dipakai masuk
+lewat jalur yang sama dengan form login (`authenticateAdmin`:
+rate limit, Supabase, profil admin), cookie sesi dipasang, lalu browser
+diarahkan ke `/admin` yang bersih. HTML manapun yang dikirim tidak pernah
+memuat kredensial. Logika autentikasi dipindah ke
+`server/utils/admin-auth.ts` supaya kedua jalur (form dan link) menjalankan
+pemeriksaan yang sama persis tanpa duplikasi.
+
+**Diverifikasi** terhadap build produksi (`pnpm build && pnpm preview`)
+dengan `tests/e2e/login-link.spec.ts` (12/12 hijau): auto-login masuk
+dasbor, URL akhir `/admin` tanpa query, respons pertama 302 dan body-nya
+bebas email/password, login manual tetap jalan, dan query parsial tidak
+memicu login.
+
+**Review keamanan menemukan gerbang awal terlalu sempit.** Enam varian
+link masih lolos ke renderer dan mencetak kredensial di payload hidrasi:
+prefix locale `/en/admin/login`, trailing slash, `/Admin/Login` dan
+`/ADMIN/LOGIN`, email tidak valid, parameter duplikat, dan email kosong.
+Perbaikan: path dinormalisasi (prefix locale, trailing slash, huruf
+besar-kecil) sebelum dicocokkan; begitu salah satu parameter kredensial
+ada di URL, request dipotong di middleware bagaimanapun bentuknya, dan
+hanya yang bisa dipakai login yang dirender sebagai redirect. Metode
+selain GET/HEAD tidak pernah mencoba login (login CSRF) dan dialihkan
+dengan 303 ke form bersih. Respons redirect diberi `Cache-Control:
+no-store` supaya URL berkredensial tidak tersimpan di cache proxy.
+Ketujuh varian ditambahkan sebagai test matriks permanen, dan ketujuhnya
+sekarang 302/303 dengan body bebas kredensial.
+
+**Review putaran berikutnya menemukan tiga sisa celah, semuanya
+ditutup dan diverifikasi live:**
+
+1. Parameter berhuruf besar (`?Email=&Password=`) lolos gerbang dan
+   tetap tercetak di payload. Nama parameter kini dicocokkan tanpa
+   memedulikan huruf besar-kecil.
+2. `POST /admin/login?email=...&password=...` lolos dari gerbang
+   GET/HEAD dan renderer mencetak sandi di HTML. Ditemukan test E2E
+   (gagal sebelum perbaikan, hijau sesudahnya): kini semua method dengan
+   kredensial di query dipotong, POST dialihkan 303 ke form bersih.
+3. Respons 302 berkredensial tidak punya `Cache-Control`, jadi
+   secara teori bisa tersimpan di cache bersama. Kini `no-store`.
+
+Verifikasi akhir: E2E `login-link.spec.ts` 12/12 hijau, seluruh suite
+E2E 37/37 hijau terhadap build produksi, `vue-tsc` dan `eslint` bersih,
+`vitest` 176/176.
+
 ### Diperbaiki: login produksi mati total karena CSP
 
 CSP produksi dibuat `script-src 'self'` (tanpa `'unsafe-inline'`). Nuxt
