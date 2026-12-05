@@ -2,12 +2,63 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/). Versi mengikuti [SemVer](https://semver.org/lang/id/).
 
-Fase saat ini: **P1 selesai: zakat, impor, ekspor XLSX, galeri, cetak A4**. M0-M3 dan P1 selesai.
+Fase saat ini: **P1 selesai (zakat, impor, ekspor XLSX, galeri, cetak A4), backup punya alarm dan uji restore otomatis**. M0-M3, P1, dan jaring pengaman backup selesai.
 
 ---
 
 ## [Unreleased]
 
+### Diperbaiki: backup gagal 6 hari berturut-turut tanpa alarm
+
+Ditemukan 2026-12-05: workflow `backup` **tidak pernah berhasil sekali
+pun** sejak pertama dijadwalkan (2026-11-28 s.d. 2026-12-05, 6 run, semua
+merah), dan tidak ada yang tahu.
+
+**Akar masalah**:
+
+1. Pemeriksaan secrets (`R2_*` kosong) diletakkan **sebelum** keep-alive,
+   jadi `select 1` tidak pernah dieksekusi. Supabase Free mem-pause
+   project setelah 7 hari tanpa aktivitas; kita satu hari lagi dari situs
+   mati total.
+2. Tidak ada notifikasi kegagalan.
+
+**Perbaikan** (`.github/workflows/backup.yml` ditulis ulang):
+
+| Perbaikan | Bukti |
+| --- | --- |
+| Keep-alive jalan paling awal, dua jalur | REST `curl` ke view publik: status 200 (diuji live) |
+| Backup selalu diarsipkan sebagai artifact GitHub | tidak lagi tergantung R2 |
+| Arsip diverifikasi sebelum unggah (`pg_restore --list`, tabel inti wajib ada) | logika diuji positif + negatif |
+| Kegagalan membuka issue otomatis | satu issue, diperbarui pada kegagalan berikutnya |
+| `SUPABASE_URL` + `SUPABASE_ANON_KEY` diisi sebagai secret | anon key memang publik; keep-alive kini bisa jalan |
+
+### Ditambah: uji restore bulanan otomatis
+
+`.github/workflows/restore-drill.yml`: unduh artifact dump terbaru yang
+sukses, restore ke Postgres 17 sementara, periksa setiap tabel inti bisa
+dibaca, dana tidak nol, tidak ada transaksi yatim, dan `sum(amount)` bisa
+dihitung. Gagal membuka issue. Logika verifikasi diuji tanpa Docker
+(`tests/db/restore-verify.test.ts`, 3 test).
+
+Sebelum ini, "backup ada" adalah asumsi: tidak ada restore yang pernah
+dijalankan.
+
+### Diuji
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| YAML kedua workflow | valid, langkah sesuai urutan |
+| REST keep-alive dengan anon key | 200, data terbaca (live) |
+| Logika verifikasi arsip (positif/negatif) | tabel inti terdeteksi, arsip tanpa `transactions` ditolak |
+| `tests/db/restore-verify.test.ts` | 3/3 hijau (menolak DB kosong, menerima DB berisi, deteksi transaksi yatim) |
+| Secrets | `SUPABASE_URL`, `SUPABASE_ANON_KEY` terpasang |
+
+**Yang belum**: `SUPABASE_DB_URL` belum diisi (butuh DB password dari
+dashboard Supabase), jadi dump sungguhan belum dibuat di runner. Keep-alive
+tetap jalan lewat REST, dan kegagalan dump akan membuka issue, bukan
+diam.
+
+### Ditambah: test yang membuktikan angka laporan benar
 ### Ditambah: test yang membuktikan angka laporan benar
 
 Test yang tadinya tidak ada: **laporan publik dicocokkan dengan hitungan

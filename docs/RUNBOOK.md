@@ -39,18 +39,78 @@ Bila langkah 3 menemukan selisih yang belum bisa dijelaskan: **jangan tutup buku
 
 ## 2. Backup
 
+### 2.0 Kejadian 2026-11-28 s.d. 2026-12-05: backup gagal 6 hari tanpa disadari
+
+Ini sebabnya bagian ini ditulis ulang, bukan ditambah.
+
+**Apa yang terjadi.** Workflow `backup` terjadwal setiap hari dan **gagal
+setiap hari sejak pertama kali dijadwalkan**. Tidak ada satu pun backup
+yang pernah berhasil. Tidak ada yang tahu sampai diperiksa manual tujuh
+hari kemudian.
+
+**Dua akar masalah.**
+
+1. **Cek secrets ada sebelum keep-alive.** Langkah pertama gagal karena
+   `R2_*` kosong, dan langkah `keep-alive` (`select 1`) tidak pernah
+   dijalankan. Supabase Free mem-pause project setelah **7 hari tanpa
+   aktivitas database**. Kita berada satu hari dari project ter-pause, dan
+   dengan itu seluruh situs mati.
+2. **Kegagalan tidak memberi notifikasi.** Run merah di tab Actions bukan
+   alarm; tidak ada yang membuka tab itu.
+
+**Perbaikan yang sekarang berlaku.**
+
+| Perbaikan | Efek |
+| --- | --- |
+| Keep-alive jalan **paling awal**, dengan jalur cadangan REST | Situs tetap hidup walau dump mustahil |
+| Backup selalu diarsipkan sebagai artifact GitHub | Ada backup nyata tanpa R2 sekalipun |
+| Arsip diverifikasi sebelum diunggah (tabel inti harus ada) | Dump korup tidak menyamar sebagai backup |
+| Kegagalan membuka issue otomatis | Gagal tidak bisa lagi senyap |
+| Workflow `restore-drill.yml` bulanan | "Backup ada" dibuktikan dengan restore sungguhan |
+
+**Pelajaran umum**: mekanisme yang gagal senyap lebih buruk daripada
+tidak ada mekanisme, karena menciptakan rasa aman yang salah. Setiap
+otomatisasi wajib punya jalur alarm, dan setiap alarm wajib punya jalan
+pulih yang diuji.
+
 ### 2.1 Yang berjalan otomatis
 
 | Sumber | Isi | Retensi | Tempat memeriksa |
 | --- | --- | --- | --- |
-| **GitHub Actions `backup.yml`** | `pg_dump -Fc` ke R2 | 30 hari | tab Actions, workflow `backup` |
-| GitHub Actions `backup.yml` (keep-alive) | `select 1` harian, mencegah project pausing | tidak berlaku | log workflow |
+| **GitHub Actions `backup.yml`** | `pg_dump -Fc` → artifact GitHub | 30 hari | tab Actions, workflow `backup` |
+| **GitHub Actions `backup.yml`** (R2, bila dikonfigurasi) | salinan kedua di R2 | 30 hari | bucket R2 |
+| **GitHub Actions `backup.yml`** (keep-alive) | REST/psql harian, mencegah pause | tidak berlaku | log workflow |
+| **GitHub Actions `restore-drill.yml`** | restore dump terbaru ke Postgres sementara | bulanan | tab Actions, workflow `restore-drill` |
 | Storage bucket Supabase | foto bukti | tidak dihapus otomatis | Dashboard → Storage |
 | **Supabase backup otomatis** | **tidak ada pada paket Free** | tidak berlaku | tidak tersedia |
 
-**Penting:** pada Supabase Free tidak ada backup dari platform, tidak ada PITR. Satu-satunya salinan database adalah dump di R2 dan ekspor bulanan bendahara. Kalau workflow `backup` gagal berhari-hari tanpa disadari, sistem ini tidak punya jaring pengaman.
+**Penting:** pada Supabase Free tidak ada backup dari platform dan tidak
+ada PITR. Satu-satunya salinan adalah artifact dump, R2 bila dikonfigurasi,
+dan ekspor bulanan bendahara.
 
-`pg_dump` **tidak** dijalankan dari aplikasi. Ia berjalan di runner GitHub Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md) §4.1 untuk workflow lengkap.
+`pg_dump` **tidak** dijalankan dari aplikasi. Ia berjalan di runner GitHub
+Actions yang punya klien Postgres. Lihat [FREE-TIER.md](./FREE-TIER.md)
+§4.1.
+
+### 2.1.0 Secrets yang dibutuhkan
+
+| Secret | Wajib | Isi |
+| --- | --- | --- |
+| `SUPABASE_DB_URL` | ya, untuk dump | connection string Postgres (Supabase → Settings → Database → Connection string → URI) |
+| `SUPABASE_URL` | sudah terisi | `https://<ref>.supabase.co`, untuk keep-alive cadangan |
+| `SUPABASE_ANON_KEY` | sudah terisi | anon key, untuk keep-alive cadangan |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_KEY_ID`, `R2_SECRET` | opsional | salinan kedua di Cloudflare R2 |
+
+Tanpa `SUPABASE_DB_URL`, backup akan gagal dengan issue otomatis, tapi
+**keep-alive tetap jalan** lewat REST sehingga situs tidak pause. Tanpa
+`R2_*`, backup tetap ada sebagai artifact GitHub 30 hari.
+
+Isi secret dengan:
+
+```bash
+gh secret set SUPABASE_DB_URL --repo <owner>/<repo>
+# tempel connection string saat diminta
+```
 
 ### 2.1.1 Peringatan project pausing
 
@@ -64,16 +124,60 @@ Bila keep-alive dimatikan, situs akan mati setelah seminggu. Ini bukan kegagalan
 
 ### 2.2 Cek bulanan
 
+Alarm otomatis sudah ada: kegagalan backup membuka issue berjudul
+**"Backup database gagal"**. Yang tetap perlu dilakukan manusia:
+
 ```bash
-# daftar arsip terbaru di bucket backup (contoh dengan aws cli + endpoint R2)
+# 1. tidak ada issue "Backup database gagal" yang terbuka
+gh issue list --repo <owner>/<repo> --search "Backup database gagal in:title" --state open
+
+# 2. workflow backup sukses dalam 7 hari terakhir
+gh run list --repo <owner>/<repo> --workflow backup --limit 7
+
+# 3. drill restore terakhir sukses bulan ini
+gh run list --repo <owner>/<repo> --workflow restore-drill --limit 1
+
+# 4. (bila R2 dikonfigurasi) arsip mingguan ada dan ukurannya wajar
 aws s3 ls s3://masjid-backup/db/ --endpoint-url "$BACKUP_S3_ENDPOINT" | tail -5
 ```
 
-Yang diperiksa: ada arsip untuk setiap hari dalam 7 hari terakhir, ukuran tidak nol, ukuran tidak turun drastis dibanding minggu sebelumnya.
+Yang diperiksa: tidak ada issue terbuka, ada run sukses tiap hari dalam
+7 hari, drill bulan ini sukses, ukuran arsip tidak turun drastis.
 
 ### 2.3 Restore database
 
-Latihan wajib. Lakukan **setiap bulan**, bukan sekali sebelum serah terima, karena dump yang tidak pernah diuji restore adalah asumsi, bukan backup. Target: proyek Supabase **dev**, bukan produksi.
+Dua lapis:
+
+**Lapis 1, otomatis (`restore-drill.yml`, tanggal 3 tiap bulan).**
+Mengunduh artifact dump terbaru yang sukses, me-restore ke Postgres 17
+sementara di runner, lalu memeriksa:
+
+- setiap tabel inti bisa dibaca;
+- jumlah dana tidak nol (database masjid tanpa dana berarti backup tidak
+  berguna);
+- tidak ada transaksi tanpa `period_id`;
+- `sum(amount)` transaksi terbit bisa dihitung.
+
+Gagal membuka issue **"Uji restore backup gagal"**.
+
+**Lapis 2, manual, sebelum serah terima dan saat drill otomatis gagal.**
+Target proyek Supabase **dev**, bukan produksi.
+
+```bash
+# 1. unduh arsip (artifact GitHub atau R2)
+gh run download <run-id> --repo <owner>/<repo> --dir artifacts
+find artifacts -name '*.dump'
+
+# 2. siapkan database target kosong (proyek dev Supabase)
+export TARGET="postgresql://postgres:$DEV_DB_PASSWORD@db.$DEV_PROJECT_REF.supabase.co:5432/postgres"
+
+# 3. restore
+pg_restore --clean --if-exists --no-owner --no-privileges -d "$TARGET" ./restore-test.dump
+
+# 4. verifikasi angka
+psql "$TARGET" -c "select count(*) from transactions where deleted_at is null;"
+psql "$TARGET" -c "select sum(amount) from transactions where type='income' and status='published';"
+```
 
 ```bash
 # 1. unduh arsip

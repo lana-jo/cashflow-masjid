@@ -1,0 +1,171 @@
+# Uji restore bulanan.
+#
+# RUNBOOK §2 mewajibkan uji restore. Sebelum ini tidak pernah dijalankan,
+# jadi "backup ada" hanya asumsi: dump yang korup atau tidak lengkap
+# tampak sama dengan dump yang baik sampai dibutuhkan.
+#
+# Cara kerja: ambil artifact dump terbaru dari workflow `backup`, restore
+# ke Postgres sementara di runner, lalu jalankan query yang harus cocok
+# dengan database asli. Tidak menyentuh database produksi/dev sama sekali.
+#
+# Gagal = ada issue otomatis, sama seperti backup.
+
+name: restore-drill
+
+on:
+  schedule:
+    # Tanggal 3 tiap bulan, 02:00 WIB. Setelah backup bulan itu ada.
+    - cron: '0 19 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      # Postgres sementara: target restore. Versi disamakan dengan
+      # Supabase dev (PostgreSQL 17) supaya incompatibility ketahuan.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill
+          POSTGRES_DB: drill
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGPASSWORD: drill
+      DRILL_URL: postgresql://postgres:drill@localhost:5432/drill
+
+    steps:
+      - name: Install postgres client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          pg_restore --version
+
+      # Artifact dari workflow backup; diambil yang terbaru yang sukses.
+      - name: Download latest backup artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          run_id=$(gh run list \
+            --repo "${{ github.repository }}" \
+            --workflow backup \
+            --status success \
+            --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::Tidak ada run backup yang sukses. Backup belum pernah bekerja, jadi tidak ada yang bisa diuji."
+            exit 1
+          fi
+          echo "Run backup: $run_id"
+          gh run download "$run_id" --repo "${{ github.repository }}" --dir artifacts
+          dump=$(find artifacts -name '*.dump' | head -1)
+          if [ -z "$dump" ]; then
+            echo "::error::Tidak ada berkas .dump di artifact run $run_id"
+            exit 1
+          fi
+          echo "Dump: $dump ($(du -h "$dump" | cut -f1))"
+          # Skema Supabase (auth, storage, extensions) tidak ada di
+          # Postgres polos; restore hanya data aplikasi.
+          echo "DUMP_FILE=$dump" >> "$GITHUB_ENV"
+
+      # Restore schema public + data. --no-owner/--no-privileges karena
+      # role Supabase tidak ada di target.
+      - name: Restore into scratch database
+        run: |
+          set -o pipefail
+          pg_restore \
+            --no-owner \
+            --no-privileges \
+            --no-comments \
+            --exit-on-error \
+            --dbname "$DRILL_URL" \
+            "$DUMP_FILE" 2>&1 | tail -20
+
+      # Bukti restore: tabel inti ada DAN berisi baris. Dump yang
+      # strukturnya utuh tapi datanya kosong tetap gagal di sini.
+      - name: Verify restored data
+        env:
+          PGPASSWORD: drill
+        run: |
+          fail=0
+          for t in funds categories periods transactions attachments mustahik distributions period_fund_snapshots; do
+            n=$(psql "$DRILL_URL" -tAc "select count(*) from public.$t")
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Tabel $t tidak bisa dibaca setelah restore"
+              fail=1
+              continue
+            fi
+            echo "$t: $n baris"
+            if [ "$n" -eq 0 ]; then
+              echo "::warning::Tabel $t kosong di hasil restore"
+            fi
+          done
+
+          # Yang benar-benar harus ada: dana dan setidaknya satu periode.
+          # Database masjid tanpa dana berarti backup tidak berguna.
+          funds=$(psql "$DRILL_URL" -tAc "select count(*) from public.funds")
+          if [ "$funds" -eq 0 ]; then
+            echo "::error::Tidak ada dana di hasil restore; backup tidak berguna"
+            fail=1
+          fi
+
+          # Integritas kunci: setiap transaksi terbit harus punya periode.
+          orphan=$(psql "$DRILL_URL" -tAc "select count(*) from public.transactions where period_id is null")
+          if [ "$orphan" -ne 0 ]; then
+            echo "::error::$orphan transaksi tanpa period_id di hasil restore"
+            fail=1
+          fi
+
+          # Saldo bisa dihitung ulang, tanda skema+data konsisten.
+          total=$(psql "$DRILL_URL" -tAc "select coalesce(sum(amount),0) from public.transactions where status = 'published' and deleted_at is null")
+          echo "Total nominal transaksi terbit: $total"
+
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+          echo "Restore terverifikasi: struktur dan data utuh."
+
+      - name: Open or update drill failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Uji restore backup gagal"
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          BODY="Uji restore gagal pada $(date -u +'%Y-%m-%d %H:%M UTC').
+
+          Log: $RUN_URL
+
+          Ini berarti backup TIDAK bisa diandalkan. Periksa berurutan:
+          1. Apakah workflow backup pernah sukses (tab Actions, workflow backup)?
+          2. Apakah artifact dump terunduh dan tidak kosong?
+          3. Pesan galat \`pg_restore\` di log: skema atau data mana yang gagal?
+          4. Bila restore gagal karena ketergantungan skema Supabase (auth, storage), perbaiki daftar tabel yang di-restore.
+
+          Tutup issue ini setelah drill berikutnya sukses.
+
+          Prosedur: docs/RUNBOOK.md §2.2."
+
+          existing=$(gh issue list --search "$TITLE in:title" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

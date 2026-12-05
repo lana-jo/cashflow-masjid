@@ -525,3 +525,39 @@ kedua sisi bisa salah bersama.
 4. Test ini mengotori database dev dengan periode terbit di masa depan
    (2032+). Itu disengaja: tidak ada cara membatalkan B3, dan periode
    nyata di masa lalu tidak boleh dipakai.
+
+## D32. Setiap otomatisasi wajib punya alarm dan jalan pulih yang diuji
+
+**Keputusan**: workflow yang berjalan sendiri (backup, restore drill)
+punya tiga sifat wajib: (1) langkah yang mencegah kerusakan lebih besar
+jalan **lebih dulu** walau langkah lain mustahil; (2) kegagalan membuka
+issue otomatis; (3) aktivitas yang tidak pernah digagalkan punya jalur
+cadangan yang lebih sederhana.
+
+**Alasan**: dari kejadian 2026-11-28 s.d. 2026-12-05. Workflow backup
+gagal **enam hari berturut-turut** sejak pertama dijadwalkan dan tidak
+ada yang tahu. Dua sebab:
+
+1. Pemeriksaan secrets diletakkan sebelum keep-alive, jadi `select 1`
+   tidak pernah jalan. Supabase Free mem-pause project setelah 7 hari
+   tanpa aktivitas: satu hari lagi situs mati total.
+2. Run merah di tab Actions bukan alarm. Tidak ada yang membuka tab itu.
+
+Ini pola yang sudah dua kali menipu repo ini (CSP dev menghidrasi ulang,
+NIK terenkripsi palsu): **kegagalan yang senyap lebih berbahaya daripada
+kegagalan yang keras**, karena ia menciptakan rasa aman yang salah.
+
+**Konsekuensi**:
+
+1. Keep-alive adalah langkah pertama, dengan dua jalur: `psql` bila
+   `SUPABASE_DB_URL` ada, `curl` ke REST view publik bila tidak (anon key
+   cukup untuk menyentuh database).
+2. Backup diarsipkan sebagai artifact GitHub **selalu**, tidak tergantung
+   R2. R2 menjadi salinan kedua opsional, bukan syarat.
+3. Arsip diverifikasi sebelum diunggah: tabel inti harus muncul di
+   `pg_restore --list`. Dump yang korup lebih berbahaya daripada tidak
+   ada dump, karena tampak seperti backup.
+4. Semua kegagalan membuka/memperbarui issue. Satu issue per jenis
+   masalah, diperbarui pada kegagalan berikutnya, bukan banjir issue.
+5. `restore-drill.yml` membuktikan backup bisa dipulihkan, karena "backup
+   ada" tanpa restore yang diuji adalah asumsi.

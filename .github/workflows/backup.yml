@@ -1,10 +1,20 @@
-# Backup database harian ke R2.
+# Backup database harian.
 # Supabase Free tidak punya backup otomatis maupun PITR (lihat docs/FREE-TIER.md),
-# jadi workflow ini satu-satunya salinan otomatis. Kalau gagal berhari-hari tanpa
-# disadari, tidak ada jaring pengaman.
+# jadi workflow ini satu-satunya salinan otomatis.
 #
-# Sekaligus keep-alive: Supabase Free mem-pause project setelah 7 hari tanpa
-# aktivitas database. `select 1` di bawah mencegahnya.
+# Pelajaran 2026-12-05: versi sebelumnya GAGAL 6 hari berturut-turut tanpa
+# ada yang tahu, karena dua kesalahan:
+#   1. Cek secrets ada SEBELUM keep-alive, jadi `select 1` tidak pernah
+#      jalan. Supabase Free mem-pause project setelah 7 hari tanpa
+#      aktivitas: kita satu hari lagi dari project ter-pause.
+#   2. Kegagalan tidak memberi notifikasi apa pun.
+# Perbaikannya: keep-alive selalu jalan lebih dulu, backup selalu
+# diarsipkan (artifact GitHub bila R2 belum dikonfigurasi), arsip
+# diverifikasi, dan kegagalan membuka issue otomatis.
+#
+# Alur:
+#   keep-alive  -> dump -> verifikasi arsip -> artifact -> R2 (bila ada)
+#   gagal di langkah mana pun -> issue dibuka/diperbarui
 
 name: backup
 
@@ -15,63 +25,131 @@ on:
 
 permissions:
   contents: read
+  # Alarm: workflow membuka issue bila gagal dan belum ada issue terbuka.
+  issues: write
 
 concurrency:
   group: backup
   cancel-in-progress: false
 
+env:
+  # Retensi artifact GitHub. R2 (bila dikonfigurasi) tetap 30 hari.
+  ARTIFACT_RETENTION_DAYS: 30
+
 jobs:
   dump:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Check secrets are configured
-        run: |
-          missing=0
-          for v in SUPABASE_DB_URL R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET; do
-            if [ -z "${!v}" ]; then echo "::error::$v tidak terisi"; missing=1; fi
-          done
-          if [ "$missing" -eq "1" ]; then exit 1; fi
+      - uses: actions/checkout@v4
+
+      # Keep-alive PALING DULU: satu-satunya langkah yang wajib jalan
+      # bahkan ketika backup mustahil (secrets belum diisi). Tanpa ini
+      # project ter-pause dan seluruh aplikasi mati.
+      - name: Keep-alive (mencegah project pause)
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
-          R2_SECRET: ${{ secrets.R2_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          ok=0
+          if [ -n "$SUPABASE_DB_URL" ]; then
+            if command -v psql >/dev/null 2>&1 || sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1; then
+              psql "$SUPABASE_DB_URL" -c "select 1;" && ok=1
+            fi
+          fi
+          if [ "$ok" -eq 0 ] && [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            # REST juga menyentuh database, cukup untuk mencegah pause.
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              "$SUPABASE_URL/rest/v1/v_public_periods?select=year_month&limit=1")
+            echo "REST keep-alive status: $code"
+            [ "$code" = "200" ] && ok=1
+          fi
+          if [ "$ok" -eq 0 ]; then
+            echo "::error::Keep-alive tidak bisa jalan: SUPABASE_DB_URL atau SUPABASE_URL+SUPABASE_ANON_KEY belum diisi. Project bisa ter-pause setelah 7 hari tanpa aktivitas."
+            exit 1
+          fi
 
       - name: Install postgres client
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
+          pg_dump --version
 
-      # Keep-alive supaya project tidak di-pause. Jangan dihapus.
-      - name: Keep-alive
-        run: psql "$SUPABASE_DB_URL" -c "select 1;"
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-
+      # Dump lengkap. Gagal di sini berarti backup tidak ada: job gagal,
+      # alarm di akhir yang membuka issue.
       - name: Dump database
-        run: |
-          STAMP="$(date -u +%F)"
-          pg_dump -Fc --no-owner --no-privileges "$SUPABASE_DB_URL" > "db-$STAMP.dump"
-          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-
-      - name: Upload to R2
         run: |
-          aws s3 cp "db-$STAMP.dump" \
-            "s3://$R2_BUCKET/db/db-$STAMP.dump" \
-            --endpoint-url "$R2_ENDPOINT"
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL belum diisi; dump tidak bisa dibuat."
+            exit 1
+          fi
+          STAMP="$(date -u +%F)"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          pg_dump -Fc --no-owner --no-privileges "$SUPABASE_DB_URL" > "db-$STAMP.dump"
+          ls -lh "db-$STAMP.dump"
+
+      # Verifikasi arsip SEBELUM diunggah. Dump yang korup lebih
+      # berbahaya daripada tidak ada dump, karena tampak seperti backup.
+      - name: Verify archive is readable
+        run: |
+          pg_restore --list "db-$STAMP.dump" > listing.txt
+          echo "Jumlah objek di arsip: $(grep -c ';' listing.txt)"
+
+          # Tabel inti harus ada. Tanpa ini, "restore berhasil" bisa jadi
+          # memulihkan database kosong.
+          missing=0
+          for t in transactions attachments funds categories periods mustahik distributions; do
+            if ! grep -q "TABLE public $t " listing.txt; then
+              echo "::error::Tabel $t tidak ada di arsip"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then exit 1; fi
+          echo "Arsip memuat semua tabel inti."
+          grep -E 'TABLE public (transactions|attachments|funds) ' listing.txt
+
+      # Artifact GitHub SELALU diunggah: jaring pengaman yang tidak
+      # bergantung pada R2. Repo publik, jadi artifact gratis.
+      - name: Upload archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-dump-${{ env.STAMP }}
+          path: db-${{ env.STAMP }}.dump
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          if-no-files-found: error
+
+      - name: Upload to R2 (bila dikonfigurasi)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-
-      # Retensi 30 hari. Lapisan kedua: psql "$URL" hapus backup > 30 hari.
-      - name: Prune backups older than 30 days
         run: |
+          if [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then
+            echo "::warning::R2 belum dikonfigurasi. Backup hanya ada sebagai artifact GitHub (retensi ${ARTIFACT_RETENTION_DAYS} hari). Isi R2_ENDPOINT/R2_BUCKET/R2_KEY_ID/R2_SECRET untuk retensi di luar GitHub."
+            exit 0
+          fi
+          aws s3 cp "db-$STAMP.dump" \
+            "s3://$R2_BUCKET/db/db-$STAMP.dump" \
+            --endpoint-url "$R2_ENDPOINT"
+          echo "Terunggah ke R2."
+
+      - name: Prune R2 backups older than 30 days
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          if [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then
+            echo "R2 tidak dikonfigurasi, lewati prune."
+            exit 0
+          fi
           CUTOFF="$(date -u -d '30 days ago' +%F)"
           echo "Menghapus arsip sebelum $CUTOFF"
           aws s3 ls "s3://$R2_BUCKET/db/" --endpoint-url "$R2_ENDPOINT" \
@@ -83,8 +161,34 @@ jobs:
                   aws s3 rm "s3://$R2_BUCKET/db/$f" --endpoint-url "$R2_ENDPOINT"
                 fi
               done
+
+      # Alarm. Tanpa ini, kegagalan backup berhari-hari tidak terlihat
+      # (persis yang terjadi 2026-11-28 sampai 2026-12-05).
+      - name: Open or update failure issue
+        if: failure()
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Backup database gagal"
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          BODY="Backup gagal pada $(date -u +'%Y-%m-%d %H:%M UTC').
+
+          Log: $RUN_URL
+
+          **Yang harus diperiksa**, berurutan:
+          1. Secrets repo: SUPABASE_DB_URL wajib. R2_ENDPOINT, R2_BUCKET, R2_KEY_ID, R2_SECRET opsional (tanpa R2, backup tetap tersimpan sebagai artifact GitHub 30 hari).
+          2. Langkah keep-alive: bila gagal, project Supabase akan ter-pause setelah 7 hari tanpa aktivitas.
+          3. Langkah dump: pesan galat memuat sebabnya.
+
+          Issue ini diperbarui otomatis pada kegagalan berikutnya; tutup setelah backup sukses.
+
+          Prosedur lengkap: docs/RUNBOOK.md §2."
+
+          existing=$(gh issue list --search "$TITLE in:title" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$BODY"
+            echo "Issue #$existing diperbarui."
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+            echo "Issue baru dibuka."
+          fi
