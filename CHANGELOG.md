@@ -348,6 +348,7 @@ hanya muncul pada halaman yang benar-benar berjalan di browser.
 | Bug | Gejala | Perbaikan |
 | --- | --- | --- |
 | CSP `script-src 'self'` di dev memblokir script inline hidrasi Nuxt | semua form mati: klik submit tidak memicu request apa pun | `script-src` ditambah `'unsafe-inline'` khusus `NODE_ENV=development`; produksi tetap ketat |
+| CSP produksi tanpa `'unsafe-inline'` memblokir hidrasi di produksi (2026-12-05) | login produksi mati total; dev normal karena cabangnya sudah longgar | produksi memakai kebijakan yang sama dengan dev: `script-src 'self' 'unsafe-inline'`, alasan tertulis di `nuxt.config.ts` |
 | Endpoint gambar mengembalikan `Blob` | h3 tidak men-serialisasi Blob: `/api/admin/.../attachments/[id]` dan `/api/public/attachments/[id]` mengembalikan kosong, gambar tidak termuat, canvas editor tetap 300x150 | dikembalikan sebagai `Uint8Array` dengan `Content-Length` eksplisit |
 | Rate limit login tidak pernah direset | pengguna sah kena 429 setelah 10 login berhasil dalam 15 menit (mis. pengujian) | `resetRateLimit()` dipanggil setelah login berhasil; percobaan gagal tetap dihitung |
 | `setPointerCapture` melempar di editor blur | sapuan tidak tercatat bila capture gagal | capture dibungkus try/catch; sapuan jalan tanpa capture |
