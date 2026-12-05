@@ -3,10 +3,30 @@
 // berguna. Satu panel di tengah, nama aplikasi di atas form.
 definePageMeta({ layout: false })
 // Halaman login admin. Tanpa registrasi publik (D6): akun dibuat manual.
+const route = useRoute()
 const email = ref('')
 const password = ref('')
 const errorMessage = ref('')
 const submitting = ref(false)
+
+// Link praktis bendahara boleh membawa kredensial di query, tapi URL
+// tidak boleh menampilkannya lebih lama dari satu detik pun: address bar,
+// riwayat browser, dan log akses semuanya membaca URL. Kredensial dibaca
+// sekali di sini, URL langsung ditimpa tanpa reload (replaceState tidak
+// membuat entri riwayat dan tidak memicu request ulang ke server), lalu
+// login diproses otomatis. Form kosong tetap ada untuk login manual.
+// replaceState hanya aman dipanggil di browser: di server tidak ada
+// history, dan SSR tetap mengirim HTML dengan input kosong.
+const queryEmail = typeof route.query.email === 'string' ? route.query.email : ''
+const queryPassword = typeof route.query.password === 'string' ? route.query.password : ''
+
+if (import.meta.client && queryEmail && queryPassword) {
+  email.value = queryEmail
+  password.value = queryPassword
+  const clean = window.location.pathname + window.location.hash
+  window.history.replaceState(window.history.state, '', clean)
+  submit()
+}
 
 async function submit() {
   submitting.value = true
