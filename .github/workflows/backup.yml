@@ -88,6 +88,27 @@ jobs:
             echo "::error::SUPABASE_DB_URL belum diisi; dump tidak bisa dibuat."
             exit 1
           fi
+
+          # Preflight: pg_dump memperlakukan argumen non-URI sebagai NAMA
+          # DATABASE dan lalu konek ke socket lokal, menghasilkan galat
+          # "No such file or directory" yang tidak menjelaskan apa pun.
+          # Pesan di sini menyebut persisnya apa yang salah.
+          case "$SUPABASE_DB_URL" in
+            postgres://*|postgresql://*) : ;;
+            *)
+              echo "::error::SUPABASE_DB_URL bukan URI Postgres. Nilai harus diawali 'postgresql://' atau 'postgres://'."
+              echo "Ambil dari Supabase: Project Settings -> Database -> Connection string -> URI."
+              echo "Bentuk yang benar (password disamarkan): postgresql://postgres.<ref>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres"
+              exit 1
+              ;;
+          esac
+          case "$SUPABASE_DB_URL" in
+            *[[:space:]]*)
+              echo "::error::SUPABASE_DB_URL memuat spasi atau baris baru. Hapus, lalu isi ulang tanpa spasi di awal/akhir."
+              exit 1
+              ;;
+          esac
+
           STAMP="$(date -u +%F)"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
           pg_dump -Fc --no-owner --no-privileges "$SUPABASE_DB_URL" > "db-$STAMP.dump"
