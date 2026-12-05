@@ -101,8 +101,20 @@ jobs:
               echo "::error::Isi salah satu: SUPABASE_DB_URL (connection string URI lengkap) ATAU SUPABASE_DB_PASSWORD (password database saja)."
               exit 1
             fi
-            url="postgresql://postgres.ehuqzsxaldhbpapoaxpj:${DB_PASSWORD}@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres"
+            # Password bisa memuat karakter yang punya arti di URI
+            # (@ : / ? # [ ]). '@' di dalam password membuat host terbaca
+            # salah ("gmail.com@host"), jadi persen-encode dulu.
+            encoded=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$DB_PASSWORD")
+            url="postgresql://postgres.ehuqzsxaldhbpapoaxpj:${encoded}@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres"
             echo "Connection string disusun dari SUPABASE_DB_PASSWORD."
+          fi
+
+          # Diagnosa bentuk password tanpa membocorkannya: kalau memuat
+          # '@' diikuti domain email, hampir pasti yang diisi email akun,
+          # bukan password database.
+          if printf '%s' "$DB_PASSWORD" | grep -qE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'; then
+            echo "::error::SUPABASE_DB_PASSWORD tampak seperti alamat email, bukan password database. Ambil dari Project Settings -> Database -> Reset database password."
+            exit 1
           fi
 
           case "$url" in
